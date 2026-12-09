@@ -98,11 +98,11 @@ namespace FATAG.Parsing
                     i++;
                     continue;
                 }
-
-                emptyLine = false;
+                
                 // tokenizes identifiers
                 if (IsIdentifierChar(currentChar))
                 {
+                    emptyLine = false;
                     while (j + 1 < sourceCode.Length)
                     {
                         currentChar = sourceCode[++j];
@@ -125,14 +125,15 @@ namespace FATAG.Parsing
 
                 else if (currentChar == '#')
                 {
-                    // ignore the current line
-                    emptyLine = true;
+                    // ignore the rest of the line
                     while (i < sourceCode.Length && sourceCode[i] != '\n')
                         i++;
                 }
-
+                
+                // operation
                 else
                 {
+                    emptyLine = false;
                     i = j + 1;
                     FindTokenClass(currentChar.ToString());
                 }
@@ -143,7 +144,7 @@ namespace FATAG.Parsing
 
         private bool IsIdentifierChar(char c)
         {
-            return char.IsAsciiLetterOrDigit(c) || c == '_'; 
+            return char.IsAsciiLetterOrDigit(c) || Regex.IsMatch(c.ToString(), @"^[_.[\]$]$"); 
         }
         
         public virtual void FindTokenClass(string lex)
@@ -181,7 +182,7 @@ namespace FATAG.Parsing
 
         private bool IsIdentifier(string lex)
         {
-            return Regex.IsMatch(lex, "^[a-zA-Z0-9_]*$");
+            return Regex.IsMatch(lex, @"^[a-zA-Z0-9_.[\]$]*$");
         }
 
         private bool IsOperator(string lex)

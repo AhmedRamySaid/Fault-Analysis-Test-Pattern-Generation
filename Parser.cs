@@ -32,17 +32,15 @@ namespace FATAG.Parsing
         {
             TokenType? token = Peek();
 
-            if (token == TokenType.INPUT_T &&
-                Peek(1) != TokenType.EQUAL_T)
+            if (token == TokenType.INPUT_T)
             {
                 InputDeclaration();
             }
-            else if (token == TokenType.OUTPUT_T &&
-                     Peek(1) != TokenType.EQUAL_T)
+            else if (token == TokenType.OUTPUT_T)
             {
                 OutputDeclaration();
             }
-            else if (IsNetName(token))
+            else if (token == TokenType.NET_T)
             {
                 GateDeclaration();
             }
@@ -57,7 +55,7 @@ namespace FATAG.Parsing
         {
             match(TokenType.INPUT_T);
             match(TokenType.L_BRACKET_T);
-            MatchNet();
+            match(TokenType.NET_T);
             match(TokenType.R_BRACKET_T);
         }
 
@@ -66,7 +64,7 @@ namespace FATAG.Parsing
         {
             match(TokenType.OUTPUT_T);
             match(TokenType.L_BRACKET_T);
-            MatchNet();
+            match(TokenType.NET_T);
             match(TokenType.R_BRACKET_T);
         }
 
@@ -75,7 +73,7 @@ namespace FATAG.Parsing
         {
             int line = CurrentLine();
 
-            MatchNet();
+            match(TokenType.NET_T);
 
             match(TokenType.EQUAL_T);
 
@@ -119,7 +117,11 @@ namespace FATAG.Parsing
                 return match(token.Value);
             }
 
-            if (IsNetName(token))
+            if (token == TokenType.NET_T ||
+                token == TokenType.INPUT_T ||
+                token == TokenType.OUTPUT_T ||
+                token == TokenType.VDD_T ||
+                token == TokenType.GND_T)
             {
                 throw Error(
                     "E01",
@@ -131,10 +133,33 @@ namespace FATAG.Parsing
             throw Error("E02", "Expected gate type");
         }
 
+        // Single Argument
+        public void Argument()
+        {
+            TokenType? token = Peek();
+
+            if (token == TokenType.NET_T)
+            {
+                match(TokenType.NET_T);
+            }
+            else if (token == TokenType.VDD_T)
+            {
+                match(TokenType.VDD_T);
+            }
+            else if (token == TokenType.GND_T)
+            {
+                match(TokenType.GND_T);
+            }
+            else
+            {
+                throw Error("E02", "Invalid argument");
+            }
+        }
+
         // Arguments
         public int Arguments()
         {
-            MatchNet();
+            Argument();
 
             return 1 + MoreArguments();
         }
@@ -148,7 +173,7 @@ namespace FATAG.Parsing
             {
                 match(TokenType.COMMA_T);
 
-                MatchNet();
+                Argument();
 
                 count++;
             }
@@ -195,33 +220,6 @@ namespace FATAG.Parsing
                    type == TokenType.BUFFER_T;
         }
 
-        // Check whether token can represent a net name
-        private bool IsNetName(TokenType? type)
-        {
-            return type == TokenType.NET_T ||
-                   type == TokenType.INPUT_T ||
-                   type == TokenType.OUTPUT_T ||
-                   type == TokenType.DFF_T ||
-                   type == TokenType.VDD_T ||
-                   type == TokenType.GND_T ||
-                   IsGate(type);
-        }
-
-        // Match net name
-        private Token MatchNet()
-        {
-            if (IsNetName(Peek()))
-            {
-                Token token = TokenStream[InputPointer];
-
-                InputPointer++;
-
-                return token;
-            }
-
-            throw Error("E02", "Expected net name");
-        }
-
         // Match expected token
         public Token match(TokenType expectedToken)
         {
@@ -242,14 +240,12 @@ namespace FATAG.Parsing
             );
         }
 
-        // Peek at token without consuming it
-        private TokenType? Peek(int offset = 0)
+        // Peek at current token
+        private TokenType? Peek()
         {
-            int index = InputPointer + offset;
-
-            if (index >= 0 && index < TokenStream.Count)
+            if (InputPointer < TokenStream.Count)
             {
-                return TokenStream[index].TokenType;
+                return TokenStream[InputPointer].TokenType;
             }
 
             return null;

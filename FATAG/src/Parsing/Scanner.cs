@@ -19,11 +19,13 @@ namespace FATAG.Parsing
     {
         public string Lex;
         public TokenType TokenType;
+        public int Line;
 
-        public Token(TokenType tokenType, string lex)
+        public Token(TokenType tokenType, string lex, int line)
         {
             this.Lex = lex;
             this.TokenType = tokenType;
+            this.Line = line;
         }
 
         public Token() { }
@@ -67,6 +69,7 @@ namespace FATAG.Parsing
         {
             int i = 0;
             bool emptyLine = true;
+            int line = 1;
             
             while (i < sourceCode.Length)
             {
@@ -77,6 +80,7 @@ namespace FATAG.Parsing
                 
                 if (currentChar == '\n')
                 {
+                    line++;
                     if (emptyLine)
                     {
                         i++;
@@ -84,7 +88,7 @@ namespace FATAG.Parsing
                     }
                     
                     TokenType type = TokenType.ENDL_T;
-                    Token tok = new Token(type, "\n");
+                    Token tok = new Token(type, "\n", line);
                     Tokens.Add(tok);
                     
                     // starting a new line
@@ -120,11 +124,11 @@ namespace FATAG.Parsing
 
                     // go to the next lexeme
                     i = j + 1;
-                    FindTokenClass(currentLexime.ToString());
+                    FindTokenClass(currentLexime.ToString(), line);
                 }
 
                 else if (currentChar == '#')
-                {
+                {;
                     // ignore the rest of the line
                     while (i < sourceCode.Length && sourceCode[i] != '\n')
                         i++;
@@ -135,11 +139,11 @@ namespace FATAG.Parsing
                 {
                     emptyLine = false;
                     i = j + 1;
-                    FindTokenClass(currentChar.ToString());
+                    FindTokenClass(currentChar.ToString(), line);
                 }
             }
             
-            if (!emptyLine) Tokens.Add(new Token(TokenType.ENDL_T, "\n"));
+            if (!emptyLine) Tokens.Add(new Token(TokenType.ENDL_T, "\n", line));
         }
 
         private bool IsIdentifierChar(char c)
@@ -147,10 +151,11 @@ namespace FATAG.Parsing
             return char.IsAsciiLetterOrDigit(c) || Regex.IsMatch(c.ToString(), @"^[_.[\]$]$"); 
         }
         
-        public virtual void FindTokenClass(string lex)
+        public virtual void FindTokenClass(string lex, int line)
         {
             Token tok = new Token();
             tok.Lex = lex;
+            tok.Line = line;
 
             //Is it a reserved word?
             if (reservedWords.TryGetValue(tok.Lex, out var tokenType))

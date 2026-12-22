@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using FATAG.Shared;
 
 namespace FATAG.Parsing
 {
@@ -7,7 +8,6 @@ namespace FATAG.Parsing
     // Data the parser produces (a flat netlist, not a parse tree).
     // The semantic checker builds the graph / levels from this.
     // ---------------------------------------------------------------
-    public enum GateType { AND, OR, NOT, NAND, NOR, XOR, XNOR, BUFF }   // report order (§8.2)
 
     public class Gate
     {
@@ -84,7 +84,7 @@ namespace FATAG.Parsing
             { TokenType.XOR_T,    GateType.XOR  },
             { TokenType.XNOR_T,   GateType.XNOR },
             { TokenType.NOT_T,    GateType.NOT  },
-            { TokenType.BUFFER_T, GateType.BUFF },   // scanner maps both BUFF and BUF here
+            { TokenType.BUFFER_T, GateType.BUFF }   // scanner maps both BUFF and BUF here
         };
 
         Token Peek(int k = 0) => p + k < toks.Count ? toks[p + k] : null;
@@ -152,6 +152,9 @@ namespace FATAG.Parsing
             Match(TokenType.R_BRACKET_T, line, "')'");
 
             (isInput ? nl.Inputs : nl.Outputs).Add(new Decl(net, line));
+            
+            if (isInput)
+                nl.Gates.Add(new Gate { Output = net, Type = GateType.INPUT, Line = line });
         }
 
         void ParseGate(Netlist nl, int line)

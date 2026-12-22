@@ -1,9 +1,10 @@
 using System.Runtime.ExceptionServices;
 using FATAG.Parsing;
+using FATAG.Shared;
 using FluentAssertions;
-
+ 
 namespace FATAG.tests;
-
+ 
 // Parser tests: text -> Scanner -> BenchParser -> Netlist (or BenchError).
 //
 // Scope: the parser owns the SYNTAX errors only:
@@ -17,7 +18,7 @@ namespace FATAG.tests;
 public class ParserTester
 {
     private static string Src(params string[] lines) => string.Join("\n", lines) + "\n";
-
+ 
     private static T RunWithTimeout<T>(Func<T> work, int ms = 3000)
     {
         var task = Task.Run(work);
@@ -32,7 +33,7 @@ public class ParserTester
         }
         return task.Result;
     }
-
+ 
     private static Netlist Parse(string input, int timeoutMs = 3000) =>
         RunWithTimeout(() =>
         {
@@ -40,7 +41,7 @@ public class ParserTester
             scanner.StartScanning(input);
             return new Parser().Parse(scanner.Tokens);
         }, timeoutMs);
-
+ 
     // Parses and returns the error; fails the test if the input was accepted
     private static BenchError ParseError(string input)
     {
@@ -49,16 +50,49 @@ public class ParserTester
         ex.Should().BeOfType<BenchError>();
         return (BenchError)ex!;
     }
-
+ 
     private static void ShouldFailWith(string input, string code)
     {
         ParseError(input).Code.Should().Be(code, $"wrong code for:\n{input}");
     }
-
+ 
     private static string[] Names(List<Decl> decls) => decls.Select(d => d.Net).ToArray();
-
+ 
+    // Gates without the INPUT pseudo-gates
+    private static List<Gate> Logic(Netlist nl) =>
+        nl.Gates.Where(g => g.Type != GateType.INPUT).ToList();
+ 
+    // ======================= 0. INPUT GATES =======================
+ 
+    [Fact]
+    public void TestEachInputBecomesAnInputGate()
+    {
+        var nl = Parse(Src("INPUT(c)", "y = AND(c, a)", "INPUT(a)"));
+        var inputs = nl.Gates.Where(g => g.Type == GateType.INPUT).ToList();
+ 
+        inputs.Select(g => g.Output).Should().Equal("c", "a");
+        inputs.Select(g => g.Line).Should().Equal(1, 3);
+        inputs.Should().OnlyContain(g => g.Inputs.Count == 0);
+        nl.Gates.Should().HaveCount(3);
+        Names(nl.Inputs).Should().Equal("c", "a");
+    }
+ 
+    [Fact]
+    public void TestOutputDeclarationAddsNoGate()
+    {
+        var nl = Parse(Src("INPUT(a)", "OUTPUT(a)"));
+        nl.Gates.Should().ContainSingle().Which.Type.Should().Be(GateType.INPUT);
+    }
+ 
+    // INPUT is a declaration, never a gate keyword
+    [Fact]
+    public void TestInputCannotBeUsedAsAGate()
+    {
+        ShouldFailWith(Src("y = INPUT(a)"), "E02");
+    }
+ 
     // ======================= 1. VALID NETLISTS =======================
-
+ 
     // Golden: the c17 netlist from the spec (section 5.1)
     [Fact]
     public void TestC17Netlist()
@@ -73,16 +107,16 @@ public class ParserTester
             "G19gat = NAND(G11gat, G7gat)",
             "G22gat = NAND(G10gat, G16gat)",
             "G23gat = NAND(G16gat, G19gat)"));
-
+ 
         Names(nl.Inputs).Should().Equal("G1gat", "G2gat", "G3gat", "G6gat", "G7gat");
         Names(nl.Outputs).Should().Equal("G22gat", "G23gat");
-        nl.Gates.Should().HaveCount(6);
-        nl.Gates.Select(g => g.Type).Should().OnlyContain(t => t == GateType.NAND);
-        nl.Gates.Select(g => g.Output).Should()
+        Logic(nl).Should().HaveCount(6);
+        Logic(nl).Select(g => g.Type).Should().OnlyContain(t => t == GateType.NAND);
+        Logic(nl).Select(g => g.Output).Should()
             .Equal("G10gat", "G11gat", "G16gat", "G19gat", "G22gat", "G23gat");
-        nl.Gates[2].Inputs.Should().Equal("G2gat", "G11gat");
+        Logic(nl)[2].Inputs.Should().Equal("G2gat", "G11gat");
     }
-
+ 
     // Classic numeric naming (ispras-style c17) must work too (§9.1)
     [Fact]
     public void TestC17NumericNames()
@@ -92,14 +126,14 @@ public class ParserTester
             "OUTPUT(22)", "OUTPUT(23)",
             "10 = NAND(1, 3)", "11 = NAND(3, 6)", "16 = NAND(2, 11)",
             "19 = NAND(11, 7)", "22 = NAND(10, 16)", "23 = NAND(16, 19)"));
-
+ 
         nl.Inputs.Should().HaveCount(5);
         nl.Outputs.Should().HaveCount(2);
-        nl.Gates.Should().HaveCount(6);
-        nl.Gates[0].Output.Should().Be("10");
-        nl.Gates[0].Inputs.Should().Equal("1", "3");
+        Logic(nl).Should().HaveCount(6);
+        Logic(nl)[0].Output.Should().Be("10");
+        Logic(nl)[0].Inputs.Should().Equal("1", "3");
     }
-
+ 
     [Theory]
     [InlineData("AND", GateType.AND)]
     [InlineData("OR", GateType.OR)]
@@ -112,12 +146,12 @@ public class ParserTester
     public void TestMultiInputGateTypes(string keyword, GateType expected)
     {
         var nl = Parse(Src($"y = {keyword}(a, b)"));
-        nl.Gates.Should().HaveCount(1);
-        nl.Gates[0].Type.Should().Be(expected);
-        nl.Gates[0].Output.Should().Be("y");
-        nl.Gates[0].Inputs.Should().Equal("a", "b");
+        Logic(nl).Should().HaveCount(1);
+        Logic(nl)[0].Type.Should().Be(expected);
+        Logic(nl)[0].Output.Should().Be("y");
+        Logic(nl)[0].Inputs.Should().Equal("a", "b");
     }
-
+ 
     [Theory]
     [InlineData("NOT", GateType.NOT)]
     [InlineData("BUFF", GateType.BUFF)]
@@ -127,10 +161,10 @@ public class ParserTester
     public void TestSingleInputGateTypes(string keyword, GateType expected)
     {
         var nl = Parse(Src($"y = {keyword}(a)"));
-        nl.Gates[0].Type.Should().Be(expected);
-        nl.Gates[0].Inputs.Should().Equal("a");
+        Logic(nl)[0].Type.Should().Be(expected);
+        Logic(nl)[0].Inputs.Should().Equal("a");
     }
-
+ 
     [Theory]
     [InlineData("AND", 5)]
     [InlineData("NAND", 9)]
@@ -140,18 +174,18 @@ public class ParserTester
     {
         var inputs = Enumerable.Range(1, n).Select(i => $"i{i}").ToArray();
         var nl = Parse(Src($"y = {keyword}({string.Join(", ", inputs)})"));
-        nl.Gates[0].Inputs.Should().Equal(inputs);
+        Logic(nl)[0].Inputs.Should().Equal(inputs);
     }
-
+ 
     [Fact]
     public void TestKeywordsAreCaseInsensitive()
     {
         var nl = Parse(Src("input(a)", "Input(b)", "output(y)", "y = aNd(a, b)"));
         Names(nl.Inputs).Should().Equal("a", "b");
         Names(nl.Outputs).Should().Equal("y");
-        nl.Gates[0].Type.Should().Be(GateType.AND);
+        Logic(nl)[0].Type.Should().Be(GateType.AND);
     }
-
+ 
     // Order matters: vectors follow declared INPUT order (§5.2), and collapsing
     // breaks ties by "first input in netlist order" (§4.3)
     [Fact]
@@ -159,26 +193,26 @@ public class ParserTester
     {
         var nl = Parse(Src("INPUT(c)", "INPUT(a)", "INPUT(b)", "OUTPUT(z)", "z = OR(b, c, a)"));
         Names(nl.Inputs).Should().Equal("c", "a", "b");
-        nl.Gates[0].Inputs.Should().Equal("b", "c", "a");
+        Logic(nl)[0].Inputs.Should().Equal("b", "c", "a");
     }
-
+ 
     [Fact]
     public void TestDeclarationsAndGatesMayInterleave()
     {
         var nl = Parse(Src("INPUT(a)", "y = NOT(a)", "OUTPUT(y)", "INPUT(b)", "z = BUFF(b)", "OUTPUT(z)"));
         Names(nl.Inputs).Should().Equal("a", "b");
         Names(nl.Outputs).Should().Equal("y", "z");
-        nl.Gates.Should().HaveCount(2);
+        Logic(nl).Should().HaveCount(2);
     }
-
+ 
     // Forward references are legal; linking happens later in the builder
     [Fact]
     public void TestForwardReference()
     {
         var nl = Parse(Src("OUTPUT(y)", "y = NOT(x)", "x = BUFF(a)", "INPUT(a)"));
-        nl.Gates.Select(g => g.Output).Should().Equal("y", "x");
+        Logic(nl).Select(g => g.Output).Should().Equal("y", "x");
     }
-
+ 
     [Fact]
     public void TestPrimaryInputMayAlsoBeOutput()
     {
@@ -186,14 +220,14 @@ public class ParserTester
         Names(nl.Inputs).Should().Equal("a");
         Names(nl.Outputs).Should().Equal("a");
     }
-
+ 
     [Fact]
     public void TestSameNetMayFeedAGateTwice()
     {
         var nl = Parse(Src("y = AND(a, a)"));
-        nl.Gates[0].Inputs.Should().Equal("a", "a");
+        Logic(nl)[0].Inputs.Should().Equal("a", "a");
     }
-
+ 
     [Theory]
     [InlineData("_1inputwire")]
     [InlineData("n.1")]
@@ -205,52 +239,52 @@ public class ParserTester
     {
         var nl = Parse(Src($"INPUT({name})", $"y = NOT({name})"));
         Names(nl.Inputs).Should().Equal(name);
-        nl.Gates[0].Inputs.Should().Equal(name);
+        Logic(nl)[0].Inputs.Should().Equal(name);
     }
-
+ 
     [Fact]
     public void TestNetNamesKeepTheirCase()
     {
         var nl = Parse(Src("y = AND(g1, G1)"));
-        nl.Gates[0].Inputs.Should().Equal("g1", "G1");
+        Logic(nl)[0].Inputs.Should().Equal("g1", "G1");
     }
-
+ 
     // ======================= 2. LAYOUT, COMMENTS, LINE ENDINGS =======================
-
+ 
     [Fact]
     public void TestBlankLinesAndCommentsBetweenStatements()
     {
         var nl = Parse("# header\n\nINPUT(a)   # pi\n\n   \n# middle\ny = NOT(a)\n\nOUTPUT(y)\n# end");
         Names(nl.Inputs).Should().Equal("a");
-        nl.Gates.Should().HaveCount(1);
+        Logic(nl).Should().HaveCount(1);
         Names(nl.Outputs).Should().Equal("y");
     }
-
+ 
     [Fact]
     public void TestLastLineWithoutNewline()
     {
         var nl = Parse("INPUT(a)\ny = NOT(a)");
-        nl.Gates.Should().HaveCount(1);
-        nl.Gates[0].Inputs.Should().Equal("a");
+        Logic(nl).Should().HaveCount(1);
+        Logic(nl)[0].Inputs.Should().Equal("a");
     }
-
+ 
     [Fact]
     public void TestWindowsLineEndings()
     {
         var nl = Parse("INPUT(a)\r\ny = NOT(a)\r\nOUTPUT(y)\r\n");
         nl.Inputs.Should().HaveCount(1);
-        nl.Gates.Should().HaveCount(1);
+        Logic(nl).Should().HaveCount(1);
         nl.Outputs.Should().HaveCount(1);
     }
-
+ 
     [Fact]
     public void TestWhitespaceIsInsignificant()
     {
         var nl = Parse(Src("  y\t=NAND (  a ,b )  "));
-        nl.Gates[0].Type.Should().Be(GateType.NAND);
-        nl.Gates[0].Inputs.Should().Equal("a", "b");
+        Logic(nl)[0].Type.Should().Be(GateType.NAND);
+        Logic(nl)[0].Inputs.Should().Equal("a", "b");
     }
-
+ 
     // Empty files parse fine; "no INPUT/OUTPUT" (E09) is the builder's job
     [Theory]
     [InlineData("")]
@@ -261,21 +295,21 @@ public class ParserTester
         var nl = Parse(input);
         nl.Inputs.Should().BeEmpty();
         nl.Outputs.Should().BeEmpty();
-        nl.Gates.Should().BeEmpty();
+        Logic(nl).Should().BeEmpty();
     }
-
+ 
     // ======================= 3. VDD / GND =======================
-
+ 
     [Fact]
     public void TestConstantsAsGateInputs()
     {
         var nl = Parse(Src("y = AND(a, vdd)", "z = OR(b, GND)"));
-        nl.Gates[0].Inputs.Should().Equal("a", Tied.VDD);
-        nl.Gates[1].Inputs.Should().Equal("b", Tied.GND);
+        Logic(nl)[0].Inputs.Should().Equal("a", Tied.VDD);
+        Logic(nl)[1].Inputs.Should().Equal("b", Tied.GND);
         nl.UsesVdd.Should().BeTrue();
         nl.UsesGnd.Should().BeTrue();
     }
-
+ 
     [Fact]
     public void TestNoConstantsMeansFlagsStayFalse()
     {
@@ -283,7 +317,7 @@ public class ParserTester
         nl.UsesVdd.Should().BeFalse();
         nl.UsesGnd.Should().BeFalse();
     }
-
+ 
     [Theory]
     [InlineData("vdd = AND(a, b)")]   // a constant cannot be driven
     [InlineData("INPUT(gnd)")]
@@ -291,9 +325,9 @@ public class ParserTester
     {
         ShouldFailWith(Src(line), "E02");
     }
-
+ 
     // ======================= 4. E01 UNKNOWN GATE TYPE =======================
-
+ 
     [Theory]
     [InlineData("y = FOO(a, b)")]
     [InlineData("y = MUX(a, b, c)")]
@@ -305,15 +339,15 @@ public class ParserTester
     {
         ShouldFailWith(Src("INPUT(a)", line), "E01");
     }
-
+ 
     [Fact]
     public void TestE01MessageNamesTheGate()
     {
         ParseError(Src("y = MUX(a, b)")).Message.Should().Contain("MUX");
     }
-
+ 
     // ======================= 5. E02 MALFORMED LINE =======================
-
+ 
     [Theory]
     // declarations
     [InlineData("INPUT a)")]
@@ -351,20 +385,20 @@ public class ParserTester
     {
         ShouldFailWith(Src(line), "E02");
     }
-
+ 
     // A statement may not continue onto the next line: ENDL ends it
     [Fact]
     public void TestStatementCannotSpanLines()
     {
         ShouldFailWith(Src("y = AND(a,", "b)"), "E02");
     }
-
+ 
     [Fact]
     public void TestMissingParenAtEndOfFileWithoutNewline()
     {
         ShouldFailWith("INPUT(a)\ny = AND(a, b", "E02");
     }
-
+ 
     // Illegal characters: the scanner should raise E02 itself (BenchError),
     // since there is no error token type to hand to the parser
     [Theory]
@@ -375,9 +409,9 @@ public class ParserTester
     {
         ShouldFailWith(Src(line), "E02");
     }
-
+ 
     // ======================= 6. E03 WRONG INPUT COUNT =======================
-
+ 
     [Theory]
     [InlineData("y = NOT()")]
     [InlineData("y = NOT(a, b)")]
@@ -395,9 +429,9 @@ public class ParserTester
     {
         ShouldFailWith(Src(line), "E03");
     }
-
+ 
     // ======================= 7. E10 UNSUPPORTED CONSTRUCT =======================
-
+ 
     [Theory]
     [InlineData("y = DFF(a)")]
     [InlineData("y = dff(a)")]
@@ -406,10 +440,10 @@ public class ParserTester
     {
         ShouldFailWith(Src("INPUT(a)", line), "E10");
     }
-
+ 
     // ======================= 8. SEMANTIC ERRORS ARE NOT THE PARSER'S JOB =======================
     // These are all syntactically valid; the builder reports E04-E09 later.
-
+ 
     [Theory]
     [InlineData("INPUT(a)\nINPUT(a)\n")]                     // E08 later
     [InlineData("OUTPUT(y)\nOUTPUT(y)\n")]                   // E08 later
@@ -425,15 +459,15 @@ public class ParserTester
         var ex = Record.Exception(() => Parse(input));
         ex.Should().BeNull("the parser must leave semantic checks to the builder");
     }
-
+ 
     // ======================= 9. LINE NUMBERS AND ERROR FORMAT =======================
-
+ 
     [Fact]
     public void TestLineNumberOfFirstLine()
     {
         ParseError(Src("y = FOO(a)")).Line.Should().Be(1);
     }
-
+ 
     // Line numbers are physical lines: blank and comment lines still count,
     // even though they produce no ENDL token
     [Fact]
@@ -443,25 +477,25 @@ public class ParserTester
         err.Code.Should().Be("E01");
         err.Line.Should().Be(7);
     }
-
+ 
     [Fact]
     public void TestLineNumberWithWindowsLineEndings()
     {
         ParseError("INPUT(a)\r\n\r\ny = NOT(a, b)\r\n").Line.Should().Be(3);
     }
-
+ 
     [Fact]
     public void TestLineNumberAfterTrailingComments()
     {
         ParseError(Src("INPUT(a) # one", "INPUT(b) # two", "INPUT(c")).Line.Should().Be(3);
     }
-
+ 
     [Fact]
     public void TestLineNumberAtEndOfFileWithoutNewline()
     {
         ParseError("INPUT(a)\nINPUT(b)\ny = AND(a,").Line.Should().Be(3);
     }
-
+ 
     // The tool stops at the first error (§5.3: a single ERROR line)
     [Fact]
     public void TestFirstErrorWins()
@@ -470,14 +504,14 @@ public class ParserTester
         err.Code.Should().Be("E03");
         err.Line.Should().Be(2);
     }
-
+ 
     [Fact]
     public void TestErrorLineFormat()
     {
         ParseError("INPUT(a)\n\ny = MUX(a, b)\n").ToString()
             .Should().StartWith("ERROR E01 line 3: ");
     }
-
+ 
     [Theory]
     [InlineData("y = FOO(a, b)", 2)]   // E01
     [InlineData("y = AND(a,", 2)]      // E02
@@ -487,9 +521,9 @@ public class ParserTester
     {
         ParseError(Src(line)).ExitCode.Should().Be(exitCode);
     }
-
+ 
     // ======================= 10. ROBUSTNESS (FR8) =======================
-
+ 
     // Every input must end in a Netlist or a BenchError: never a hang,
     // an index/null exception, or any other unhandled crash
     [Theory]
@@ -517,7 +551,7 @@ public class ParserTester
         (ex == null || ex is BenchError).Should()
             .BeTrue($"parser failed badly on {input.Replace("\0", "\\0")}: {ex}");
     }
-
+ 
     [Fact]
     public void TestSameInputGivesSameOutput()
     {
@@ -528,7 +562,7 @@ public class ParserTester
         first.Gates.Select(g => $"{g.Output}={g.Type}({string.Join(",", g.Inputs)})").Should()
             .Equal(second.Gates.Select(g => $"{g.Output}={g.Type}({string.Join(",", g.Inputs)})"));
     }
-
+ 
     // Biggest ISCAS'85 circuit is ~3.5k gates; 50k should be near-instant
     [Fact]
     public void TestLargeFileFinishesQuickly()
@@ -538,27 +572,27 @@ public class ParserTester
         for (int i = 2; i <= n; i++)
             sb.Append($"G{i} = NAND(G{i - 1}, G{i - 2})\n");
         sb.Append($"OUTPUT(G{n})\n");
-
+ 
         var nl = Parse(sb.ToString(), timeoutMs: 5000);
-        nl.Gates.Should().HaveCount(n - 1);
-        nl.Gates[^1].Line.Should().Be(n + 1);
+        Logic(nl).Should().HaveCount(n - 1);
+        Logic(nl)[^1].Line.Should().Be(n + 1);
     }
-
+ 
     [Fact]
     public void TestVeryWideGate()
     {
         var inputs = Enumerable.Range(0, 10_000).Select(i => $"x{i}").ToArray();
         var nl = Parse(Src($"y = AND({string.Join(", ", inputs)})"));
-        nl.Gates[0].Inputs.Should().HaveCount(10_000);
+        Logic(nl)[0].Inputs.Should().HaveCount(10_000);
     }
-
+ 
     // Lines are recorded on gates and declarations for the builder's errors
     [Fact]
     public void TestStatementsRememberTheirLine()
     {
         var nl = Parse("# hdr\nINPUT(a)\n\ny = NOT(a)\nOUTPUT(y)\n");
         nl.Inputs[0].Line.Should().Be(2);
-        nl.Gates[0].Line.Should().Be(4);
+        Logic(nl)[0].Line.Should().Be(4);
         nl.Outputs[0].Line.Should().Be(5);
     }
 }

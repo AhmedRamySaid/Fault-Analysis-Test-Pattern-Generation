@@ -2,6 +2,6 @@
 {
     public enum GateType
     {
-        INPUT, AND, OR, NAND, NOR, XOR, XNOR, NOT, BUFF
+        INPUT, VDD, GND, AND, OR, NAND, NOR, XOR, XNOR, NOT, BUFF
     }
 }

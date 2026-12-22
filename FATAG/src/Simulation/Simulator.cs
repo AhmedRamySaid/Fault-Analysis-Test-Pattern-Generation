@@ -42,6 +42,8 @@ namespace FATAG.Simulation
                 case GateType.NOR:  return Logic.Not(Logic.Or(values));
                 case GateType.XOR:  return Logic.Xor(values);
                 case GateType.XNOR: return Logic.Not(Logic.Xor(values));
+                case GateType.VDD:  return State.High;
+                case GateType.GND:  return State.Low;
                 default: throw new InvalidOperationException($"Cannot evaluate {net.Type}");
             }
         }

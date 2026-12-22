@@ -202,8 +202,24 @@ namespace FATAG.Parsing
         {
             Token t = Peek();
             if (t != null && t.TokenType == TokenType.NET_T) { p++; return t.Lex; }
-            if (t != null && t.TokenType == TokenType.VDD_T) { p++; nl.UsesVdd = true; return Tied.VDD; }
-            if (t != null && t.TokenType == TokenType.GND_T) { p++; nl.UsesGnd = true; return Tied.GND; }
+
+            if (t != null && t.TokenType == TokenType.VDD_T)
+            {
+                p++;
+                if (!nl.UsesVdd)
+                    nl.Gates.Add(new Gate { Output = Tied.VDD, Type = GateType.VDD, Line = line });
+                nl.UsesVdd = true;
+                return Tied.VDD;
+            }
+
+            if (t != null && t.TokenType == TokenType.GND_T)
+            {
+                p++;
+                if (!nl.UsesGnd)
+                    nl.Gates.Add(new Gate { Output = Tied.GND, Type = GateType.GND, Line = line });
+                nl.UsesGnd = true;
+                return Tied.GND;
+            }
             throw new BenchError("E02", line, $"expected net name but found {Describe(t)}");
         }
     }

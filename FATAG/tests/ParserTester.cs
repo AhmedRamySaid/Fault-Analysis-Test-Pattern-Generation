@@ -58,9 +58,9 @@ public class ParserTester
  
     private static string[] Names(List<Decl> decls) => decls.Select(d => d.Net).ToArray();
  
-    // Gates without the INPUT pseudo-gates
+    // Gates without the INPUT/VDD/GND pseudo-gates
     private static List<Gate> Logic(Netlist nl) =>
-        nl.Gates.Where(g => g.Type != GateType.INPUT).ToList();
+        nl.Gates.Where(g => g.Type is not (GateType.INPUT or GateType.VDD or GateType.GND)).ToList();
  
     // ======================= 0. INPUT GATES =======================
  
@@ -594,5 +594,72 @@ public class ParserTester
         nl.Inputs[0].Line.Should().Be(2);
         Logic(nl)[0].Line.Should().Be(4);
         nl.Outputs[0].Line.Should().Be(5);
+    }
+    
+    // ======================= VDD / GND GATES =======================
+
+    [Theory]
+    [InlineData("vdd", GateType.VDD, Tied.VDD)]
+    [InlineData("VDD", GateType.VDD, Tied.VDD)]
+    [InlineData("gnd", GateType.GND, Tied.GND)]
+    [InlineData("Gnd", GateType.GND, Tied.GND)]
+    public void TestConstantBecomesAGate(string keyword, GateType type, string name)
+    {
+        var nl = Parse(Src("INPUT(a)", $"y = AND(a, {keyword})"));
+
+        var constant = nl.Gates.Should().ContainSingle(g => g.Type == type).Which;
+        constant.Output.Should().Be(name);
+        constant.Inputs.Should().BeEmpty();
+        constant.Line.Should().Be(2);
+    }
+
+    [Fact]
+    public void TestRepeatedConstantsGiveOneGateEach()
+    {
+        var nl = Parse(Src(
+            "y = AND(vdd, VDD)",
+            "z = OR(gnd, a)",
+            "w = XOR(vdd, gnd)"));
+
+        nl.Gates.Where(g => g.Type == GateType.VDD)
+            .Should().ContainSingle().Which.Line.Should().Be(1);
+        nl.Gates.Where(g => g.Type == GateType.GND)
+            .Should().ContainSingle().Which.Line.Should().Be(2);
+        nl.Gates.Should().HaveCount(5);   // 3 logic gates + 2 constants
+    }
+
+    [Fact]
+    public void TestNoConstantGatesWhenUnused()
+    {
+        var nl = Parse(Src("INPUT(a)", "y = NOT(a)"));
+        nl.Gates.Should().NotContain(g => g.Type == GateType.VDD || g.Type == GateType.GND);
+    }
+
+    // Constants are not primary inputs, so they take no vector bit
+    [Fact]
+    public void TestConstantsAreNotInputs()
+    {
+        var nl = Parse(Src("INPUT(a)", "y = AND(a, vdd)", "z = OR(a, gnd)"));
+        Names(nl.Inputs).Should().Equal("a");
+    }
+
+    // The flags and gates must not carry over to the next parse
+    [Fact]
+    public void TestConstantsDoNotLeakBetweenParses()
+    {
+        var parser = new Parser();
+        Netlist Run(string source)
+        {
+            var scanner = new Scanner();
+            scanner.StartScanning(source);
+            return parser.Parse(scanner.Tokens);
+        }
+
+        Run("y = AND(vdd, gnd)\n");
+        var second = Run("y = AND(a, b)\n");
+
+        second.UsesVdd.Should().BeFalse();
+        second.UsesGnd.Should().BeFalse();
+        second.Gates.Should().ContainSingle();
     }
 }

@@ -120,6 +120,16 @@ public class SimulatorUnitTester
         .Gate("G23", GateType.NAND, "G16", "G19")
         .Output("G22", "G23")
         .Build();
+    
+    private static Circuit C0() => new TestCircuit()
+        .Input("A", "B", "C")
+        .Gate("G1",  GateType.AND, "A", "B")
+        .Gate("VDD", GateType.VDD)
+        .Gate("GND", GateType.GND)
+        .Gate("G2",  GateType.XOR, "G1", "GND")
+        .Gate("Y",   GateType.AND, "G2", "VDD")
+        .Output("Y")
+        .Build();
 
     // Checks the helper itself (spec §4.2)
     [Fact]
@@ -208,5 +218,27 @@ public class SimulatorUnitTester
     {
         Action act = () => Run(C17(), vector);
         act.Should().Throw<ArgumentException>();
+    }
+    
+    [Theory]
+    [InlineData("111", '1')]
+    [InlineData("110", '1')]
+    [InlineData("101", '0')]
+    [InlineData("011", '0')]
+    [InlineData("000", '0')]
+    [InlineData("11X", '1')]   // C is unused
+    [InlineData("0XX", '0')]   // 0 controls the AND
+    [InlineData("1XX", 'X')]
+    public void TestC0(string vector, char expected)
+    {
+        Run(C0(), vector)["Y"].Should().Be(expected);
+    }
+
+    [Fact]
+    public void TestConstantsIgnoreTheInputs()
+    {
+        var v = Run(C0(), "XXX");
+        v["VDD"].Should().Be('1');
+        v["GND"].Should().Be('0');
     }
 }

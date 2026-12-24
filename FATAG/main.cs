@@ -1,4 +1,5 @@
-﻿using FATAG.Parsing;
+﻿using FATAG.FaultList;
+using FATAG.Parsing;
 using FATAG.Shared;
 
 namespace FATAG
@@ -23,17 +24,24 @@ namespace FATAG
                           G22gat = NAND(G10gat, G16gat)
                           G23gat = NAND(G16gat, G19gat)
                           """;
-            Scanner scanner = new Scanner();
-            Parser parser = new Parser();
-            SemanticAnalyzer analyzer = new SemanticAnalyzer();
             
-            scanner.StartScanning(code);
-            Netlist nets = parser.Parse(scanner.Tokens);
-            Circuit circuit = analyzer.Analyze(nets);
+            Circuit circuit = ParserFrontend.GenerateCircuit(code);
             
             foreach (Net net in circuit.Nets) Console.WriteLine(net);
             Console.WriteLine();
             foreach (Line line in circuit.Lines) Console.WriteLine(line);
+            Console.WriteLine();
+            
+            FaultListGenerator faultGenerator = new FaultListGenerator();
+            List<Fault?> faults = faultGenerator.Generate(circuit);
+            foreach (Fault? fault in faults) Console.WriteLine(fault?.ToString() ?? "null");
+            Console.WriteLine(faults.Count);
+            Console.WriteLine();
+            
+            FaultCollapser faultCollapser = new FaultCollapser();
+            List<Fault?> collapsedFaults = faultCollapser.CollapseFaultList(faults, circuit);
+            foreach (Fault? fault in collapsedFaults) Console.WriteLine(fault?.ToString() ?? "null");
+            Console.WriteLine(collapsedFaults.Count);
         }
     }
 }

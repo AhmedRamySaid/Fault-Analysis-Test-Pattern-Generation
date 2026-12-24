@@ -53,5 +53,74 @@ namespace FATAG.Simulation
             values[net.StemLine.Id] = v;
             foreach (Line l in net.BranchLines) values[l.Id] = v;
         }
+        
+        // Circuit simulation with a single stuck-at fault
+        public State[] SimulateFault(State[] inputs, Fault fault)
+        {
+            if (inputs.Length != circuit.Inputs.Count)
+                throw new ArgumentException("Invalid number of inputs");
+
+            State[] values = new State[circuit.Lines.Count];
+
+            // Assign primary inputs with fault injection
+            for (int i = 0; i < circuit.Inputs.Count; i++)
+            {
+                DriveWithFault(
+                    values,
+                    circuit.Inputs[i],
+                    inputs[i],
+                    fault
+                );
+            }
+
+            // Evaluate circuit gates with fault injection
+            foreach (Net net in circuit.Nets)
+            {
+                if (net.Type == GateType.INPUT)
+                    continue;
+
+                State[] gateInputs = Array.ConvertAll(
+                    net.InputLines,
+                    line => values[line.Id]
+                );
+
+                DriveWithFault(
+                    values,
+                    net,
+                    EvaluateNet(net, gateInputs),
+                    fault
+                );
+            }
+
+            return values;
+        }
+        
+        // Drive stem and branches with fault injection
+        private void DriveWithFault(
+            State[] values, Net net, State v, Fault fault)
+        {
+            // Inject stem fault
+            if (net.StemLine.Id == fault.Line.Id)
+            {
+                v = fault.Type;
+            }
+
+            // Assign stem value
+            values[net.StemLine.Id] = v;
+
+            // Assign branch values
+            foreach (Line line in net.BranchLines)
+            {
+                // Inject branch fault
+                if (line.Id == fault.Line.Id)
+                {
+                    values[line.Id] = fault.Type;
+                }
+                else
+                {
+                    values[line.Id] = v;
+                }
+            }
+        }
     }
 }

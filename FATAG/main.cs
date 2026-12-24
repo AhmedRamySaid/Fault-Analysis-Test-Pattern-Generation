@@ -1,6 +1,7 @@
 ﻿using FATAG.FaultList;
 using FATAG.Parsing;
 using FATAG.Shared;
+using FATAG.Simulation;
 
 namespace FATAG
 {
@@ -42,6 +43,17 @@ namespace FATAG
             List<Fault?> collapsedFaults = faultCollapser.CollapseFaultList(faults, circuit);
             foreach (Fault? fault in collapsedFaults) Console.WriteLine(fault?.ToString() ?? "null");
             Console.WriteLine(collapsedFaults.Count);
+            Console.WriteLine();
+
+            State[] inputs = { State.Low, State.Low, State.Low, State.Low, State.Low };
+            Simulator simulator = new Simulator(circuit);
+            State[] values = simulator.Simulate(inputs);
+            foreach (State state in values) Console.WriteLine(state);
+            Console.WriteLine();
+
+            Fault stuck = new Fault(circuit.Lines[11], State.Low);
+            values = simulator.SimulateFault(inputs, stuck);
+            foreach (State state in values) Console.WriteLine(state);
         }
     }
 }

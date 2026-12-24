@@ -3,7 +3,7 @@ using FATAG.Parsing;
 using FATAG.Shared;
 using FluentAssertions;
  
-namespace FATAG.tests;
+namespace FATAG_Tests.tests;
  
 // Parser tests: text -> Scanner -> BenchParser -> Netlist (or BenchError).
 //

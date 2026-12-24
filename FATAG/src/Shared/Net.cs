@@ -10,5 +10,10 @@
         public Line[] InputLines = [];
         public Line StemLine = null!;
         public List<Line> BranchLines = []; // empty if line doesn't branch
+        
+        public override string ToString()
+        {
+            return $"{Name} {Id} {Level} {Type} {IsOutput}";
+        }
     }
 }

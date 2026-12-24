@@ -9,18 +9,17 @@ namespace FATAG.FaultList
         {
             List<Fault> faults = new List<Fault>();
 
-            int faultId = 1;
-
+           
             foreach (Line line in circuit.Lines)
             {
                 // Generate stuck-at-0 fault
                 faults.Add(
-                    new Fault(faultId++, line, FaultType.SA0)
+                    new Fault(line, State.Low)
                 );
 
                 // Generate stuck-at-1 fault
                 faults.Add(
-                    new Fault(faultId++, line, FaultType.SA1)
+                    new Fault( line, State.High)
                 );
             }
 

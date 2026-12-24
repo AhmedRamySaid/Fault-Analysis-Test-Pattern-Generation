@@ -2,13 +2,13 @@
 {
     public class Fault
     {
-        public int Id;
+       
         public Line Line;
-        public FaultType Type;
+        public State Type;
 
-        public Fault(int id, Line line, FaultType type)
+        public Fault( Line line, State type)
         {
-            Id = id;
+           
             Line = line;
             Type = type;
         }

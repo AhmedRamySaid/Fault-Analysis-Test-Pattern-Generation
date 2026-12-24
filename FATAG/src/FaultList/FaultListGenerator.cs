@@ -5,22 +5,32 @@ namespace FATAG.FaultList
 {
     public class FaultListGenerator
     {
-        public List<Fault> Generate(Circuit circuit)
+        public List<Fault?> Generate(Circuit circuit)
         {
-            List<Fault> faults = new List<Fault>();
+            List<Fault?> faults = new List<Fault?>();
 
-           
+            // Initialize the list with empty slots
+            for (int i = 0; i < circuit.Lines.Count * 2; i++)
+            {
+                faults.Add(null);
+            }
+
             foreach (Line line in circuit.Lines)
             {
-                // Generate stuck-at-0 fault
-                faults.Add(
-                    new Fault(line, State.Low)
-                );
+                // Skip constant lines
+                if (line.SourceNet.Type == GateType.VDD ||
+                    line.SourceNet.Type == GateType.GND)
+                {
+                    continue;
+                }
 
-                // Generate stuck-at-1 fault
-                faults.Add(
-                    new Fault( line, State.High)
-                );
+                // Generate SA0 fault
+                faults[line.Id * 2] =
+                    new Fault(line, State.Low);
+
+                // Generate SA1 fault
+                faults[line.Id * 2 + 1] =
+                    new Fault(line, State.High);
             }
 
             return faults;

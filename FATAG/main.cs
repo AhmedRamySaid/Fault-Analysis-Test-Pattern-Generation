@@ -2,6 +2,7 @@
 using FATAG.Parsing;
 using FATAG.Shared;
 using FATAG.Simulation;
+using Google.OrTools.Sat;
 
 namespace FATAG
 {
@@ -51,9 +52,17 @@ namespace FATAG
             foreach (State state in values) Console.WriteLine(state);
             Console.WriteLine();
 
-            Fault stuck = new Fault(circuit.Lines[11], State.Low);
+            Fault? stuck = faults[11 * 2];
+            if (stuck == null) throw new Exception();
             values = simulator.SimulateFault(inputs, stuck);
             foreach (State state in values) Console.WriteLine(state);
+            Console.WriteLine();
+
+            (CpSolverStatus Status, State[]? Vector) =
+                ATPG.FindTest(circuit, stuck);
+            System.Console.WriteLine(Status);
+            if (Vector == null)
+                foreach(State state in Vector) Console.WriteLine(state);
         }
     }
 }

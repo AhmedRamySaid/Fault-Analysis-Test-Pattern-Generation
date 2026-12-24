@@ -2,7 +2,7 @@
 using FATAG.Simulation;   // Simulator
 using FluentAssertions;
 
-namespace FATAG.tests;
+namespace FATAG_Tests.tests;
 
 // Unit tests for the simulator alone: circuits are built by hand.
 public class SimulatorUnitTester

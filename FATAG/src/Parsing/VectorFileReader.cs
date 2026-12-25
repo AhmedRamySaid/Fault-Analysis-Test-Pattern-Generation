@@ -33,8 +33,8 @@ namespace FATAG.Parsing
                 // Validate vector length
                 if (line.Length != inputCount)
                 {
-                    throw new FormatException(
-                        $"Invalid vector length at line {lineNumber}"
+                    throw new UsageException(
+                        $"vector file line {lineNumber}: expected {inputCount} bits but found {line.Length}"
                     );
                 }
 
@@ -59,8 +59,8 @@ namespace FATAG.Parsing
                             break;
 
                         default:
-                            throw new FormatException(
-                                $"Invalid character at line {lineNumber}"
+                            throw new UsageException(
+                                $"vector file line {lineNumber}: invalid character '{line[i]}', expected 0, 1 or x"
                             );
                     }
                 }

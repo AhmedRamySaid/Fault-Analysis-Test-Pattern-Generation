@@ -152,6 +152,15 @@ public class FullParserTester
     // ======================= SYNTAX ERRORS =======================
 
     [Theory]
+    [InlineData("y = AND(a, @b)")]
+    [InlineData("y = AND(a, b);")]
+    [InlineData("y-1 = AND(a, b)")]
+    public void TestIllegalCharacterIsAnError(string gate)
+    {
+        Fails("E02", "INPUT(a)", "INPUT(b)", "OUTPUT(y)", gate).Line.Should().Be(4);
+    }
+
+    [Theory]
     [InlineData("y = FOO(a)", "E01")]
     [InlineData("y = AND(a,", "E02")]
     [InlineData("y = NOT(a, a)", "E03")]

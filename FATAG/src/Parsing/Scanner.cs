@@ -36,7 +36,6 @@ namespace FATAG.Parsing
         public List<Token> Tokens = new List<Token>();
         Dictionary<string, TokenType> reservedWords = new Dictionary<string, TokenType>(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, TokenType> operators = new Dictionary<string, TokenType>();
-        public static List<string> ErrorList = new List<string>();
 
         public Scanner()
         {
@@ -181,8 +180,8 @@ namespace FATAG.Parsing
                 return;
             }
 
-            //Is it an undefined?
-            ErrorList.Add(tok.Lex);
+            // Not a keyword, name or operator
+            throw new BenchError("E02", line, $"illegal character '{lex}'");
         }
 
         private bool IsIdentifier(string lex)

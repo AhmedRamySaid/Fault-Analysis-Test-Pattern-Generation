@@ -44,6 +44,8 @@ One vector per line, one character (`0`, `1`, `x`) per input, in `INPUT` order. 
 3. **ATPG:** good/faulty circuit encoding solved with CP-SAT (one worker, fixed seed).
 4. **Fault simulation and dropping:** parallel-pattern, 64 vectors per machine word, re-evaluating only the gates a fault reaches. Every new vector is simulated against the remaining faults.
 5. **Compaction:** reverse-order. If the time limit is reached, the unchecked vectors are kept.
+6. **Fan-out cone sharing:** Only gates in the affected cone get a faulty copy
+7. **Parallel-pattern fault simulation:** Packs 64 test patterns per net into a ulong for single-instruction gate evaluation and XOR-based fault detection
 
 ## Tests
 ```

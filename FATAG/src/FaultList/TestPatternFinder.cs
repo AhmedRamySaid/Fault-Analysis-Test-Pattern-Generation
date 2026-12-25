@@ -1,4 +1,5 @@
-﻿using FATAG.Shared;
+﻿using FATAG.Reporting;
+using FATAG.Shared;
 using FATAG.Simulation;
 using Google.OrTools.Sat;
 
@@ -22,89 +23,87 @@ namespace FATAG.FaultList
                 .ToList();
         }
 
-        public List<State[]> FindTestPatterns(List<Fault?> collapsedFaults)
+        public (List<State[]> Patterns, List<FaultResult> Results) FindTestPatterns(List<Fault> faults)
         {
-            this.collapsedFaults = collapsedFaults;
-            FaultCollapser faultCollapser = new FaultCollapser();
-            collapsedFaults = faultCollapser.CollapseFaultList(faults, circuit);
-            
-            List<Fault?> collapsedFaultsBackup = collapsedFaults.ToList();
-            
-            List<State[]> testPatterns = new List<State[]>();
-            
-            for (int i = 0; i < collapsedFaultsBackup.Count; i++)
+            var patterns = new List<State[]>();
+            var results = new List<FaultResult>();
+            List<Fault?> remaining = faults.ToList<Fault?>();   // copy that we can null out
+
+            for (int i = 0; i < remaining.Count; i++)
             {
-                Fault? fault = collapsedFaultsBackup[i];
-                if (fault == null) continue;
-                
-                (CpSolverStatus status, State[]? testPattern) =
-                    ATPG.FindTest(circuit, fault);
-                if (status == CpSolverStatus.Feasible || status == CpSolverStatus.Optimal)
+                Fault? fault = remaining[i];
+                if (fault == null) continue;          // already detected by an earlier pattern
+
+                var (status, pattern) = ATPG.FindTest(circuit, fault);
+
+                if (status == CpSolverStatus.Infeasible)
                 {
-                    State[] outputs = simulator.Simulate(testPattern!);
-                    State[] goldenOutput = FindOutputs(outputs);
+                    results.Add(new FaultResult(fault, FaultStatus.Undetectable, Array.Empty<int>()));
+                }
+                else if (status == CpSolverStatus.Unknown)
+                {
+                    results.Add(new FaultResult(fault, FaultStatus.Aborted, Array.Empty<int>()));
+                }
+                else if (status is CpSolverStatus.Feasible or CpSolverStatus.Optimal)
+                {
+                    int index = patterns.Count;
+                    patterns.Add(pattern!);
+                    results.Add(new FaultResult(fault, FaultStatus.Detected, new[] { index }));
 
-                    for (int j = i + 1; j < collapsedFaultsBackup.Count; j++)
+                    State[] golden = FindOutputs(simulator.Simulate(pattern!));
+
+                    for (int j = i + 1; j < remaining.Count; j++)
                     {
-                        Fault? testedFault = collapsedFaultsBackup[j];
-                        if (testedFault == null) continue;
-                        
-                        State[] faultyValues = 
-                            simulator.SimulateFault(testPattern!, testedFault!);
-                        State[] faultyOutput = FindOutputs(faultyValues);
+                        Fault? other = remaining[j];
+                        if (other == null) continue;
 
-                        for (int f = 0; f < faultyOutput.Length; f++)
+                        State[] faulty = FindOutputs(simulator.SimulateFault(pattern!, other));
+                        if (!golden.SequenceEqual(faulty))        // any output differs
                         {
-                            if (goldenOutput[f] != faultyOutput[f])
-                            {
-                                collapsedFaultsBackup[j] = null;
-                            }
+                            results.Add(new FaultResult(other, FaultStatus.Detected, new[] { index }));
+                            remaining[j] = null;
                         }
                     }
-                    testPatterns.Add(testPattern!);
                 }
+                else throw new InvalidOperationException($"Solver returned {status}");
             }
-            
-            return testPatterns;
+
+            return (patterns, results);
         }
 
-        public List<State[]> CompactTestPatterns(List<State[]> inputPattern)
+        public (List<State[]> Patterns, List<FaultResult> Results) CompactTestPatterns(
+            List<State[]> patterns, List<FaultResult> results)
         {
-            if (collapsedFaults == null) return new List<State[]>();
-            List<Fault?> faults = collapsedFaults.ToList();
-            List<State[]> compactedStates = new List<State[]>();
-            bool needed;
-            for (int i = inputPattern.Count - 1; i >= 0; i--)
+            var compacted = new List<State[]>();
+            var updated = results.ToList();
+            var covered = new bool[results.Count];
+
+            for (int i = patterns.Count - 1; i >= 0; i--)
             {
-                needed = false;
-                State[] outputs = simulator.Simulate(inputPattern[i]);
-                State[] goldenOutput = FindOutputs(outputs);
-                for (int j = 0; j < faults.Count; j++)
+                State[] golden = FindOutputs(simulator.Simulate(patterns[i]));
+                int newIndex = compacted.Count;      // where this pattern will go if kept
+                bool needed = false;
+
+                for (int j = 0; j < results.Count; j++)
                 {
-                    Fault? fault = faults[j];
-                    if (fault == null) continue;
-                    
-                    State[] faultyValues = simulator.SimulateFault(inputPattern[i], fault);
-                    State[] faultyOutputs = FindOutputs(faultyValues);
-                    
-                    for (int k = 0; k < faultyOutputs.Length; k++)
+                    if (covered[j] || results[j].Status == FaultStatus.Undetectable) continue;
+
+                    State[] faulty = FindOutputs(simulator.SimulateFault(patterns[i], results[j].Fault));
+                    if (golden.SequenceEqual(faulty)) continue;
+
+                    covered[j] = true;
+                    needed = true;
+                    updated[j] = results[j] with
                     {
-                        if (goldenOutput[k] != faultyOutputs[k])
-                        {
-                            faults[j] = null;
-                            needed = true;
-                            break;
-                        }
-                    }
+                        Status = FaultStatus.Detected,
+                        Vectors = new[] { newIndex }
+                    };
                 }
 
-                if (needed)
-                {
-                    compactedStates.Add(inputPattern[i]);
-                }
+                if (needed) compacted.Add(patterns[i]);
             }
 
-            return compactedStates;
+            return (compacted, updated);
         }
 
         private State[] FindOutputs(State[] outputs)

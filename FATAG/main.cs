@@ -26,6 +26,8 @@ namespace FATAG
                           G23gat = NAND(G16gat, G19gat)
                           """;
             
+            var timer = System.Diagnostics.Process.GetCurrentProcess();
+            
             Circuit circuit = ParserFrontend.GenerateCircuit(code);
             FaultListGenerator faultListGenerator = new FaultListGenerator();
             List<Fault?> faults = faultListGenerator.Generate(circuit);
@@ -33,20 +35,26 @@ namespace FATAG
             List<Fault?> collapsedFaults = faultCollapser.CollapseFaultList(faults, circuit);
             
             TestPatternFinder patternFinder = new TestPatternFinder(circuit, faults);
-            List<State[]> testPatterns = patternFinder.FindTestPatterns(collapsedFaults);
-            List<State[]> compactedPatterns = patternFinder.CompactTestPatterns(testPatterns);
+            (List<State[]> testPatterns, List<FaultResult> oldRes) = 
+                patternFinder.FindTestPatterns(collapsedFaults);
+            (List<State[]> compactedPatterns, List<FaultResult> results) = 
+                patternFinder.CompactTestPatterns(testPatterns, oldRes);
             
-            var results = collapsedFaults
-                .Select(f => new FaultResult(f, FaultStatus.Aborted, Array.Empty<int>()))
-                .ToList();
-            
-            Console.WriteLine(compactedPatterns.Count);
             var input = new ReportInput(
-                "c17.bench", circuit, faults!, collapsedFaults!, CollapseEnabled: true,
-                results, Vectors: compactedPatterns,
-                new AtpgInfo("SAT", Seed: 1, BacktrackLimit: 1000, TimeLimit: 60,
-                    PatternsBeforeCompaction: testPatterns.Count, CpuSeconds: 0)
-                );
+                NetlistName: "c17.bench", // Path.GetFileName(netlistPath),   // "c17.bench"
+                Circuit: circuit,
+                Uncollapsed: faults!,                       // nulls are fine here
+                Collapsed: collapsedFaults!,
+                CollapseEnabled: true,
+                Results: results,                             // status of every fault
+                Vectors: compactedPatterns,                            // the test vectors
+                Atpg: new AtpgInfo(
+                    Algorithm: "SAT (CP-SAT)",
+                    Seed: 1,
+                    BacktrackLimit: 1000,
+                    TimeLimit: 60,
+                    PatternsBeforeCompaction: compactedPatterns.Count,
+                    CpuSeconds: timer.TotalProcessorTime.TotalSeconds));
             
             string netlistPath = Path.Combine("input", "c17.bench");
             string outputDir = "output";

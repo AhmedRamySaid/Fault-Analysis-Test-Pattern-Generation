@@ -11,7 +11,7 @@ Run from the project folder (the one containing `main.cs`).
 
 ```
 dotnet build -c Release
-dotnet run -c Release --input/c17.bench --out output/c17.report.txt --json output/c17.report.json
+dotnet run -c Release -- input/c17.bench --out output/c17.report.txt --json output/c17.report.json
 ```
 
 ## Options

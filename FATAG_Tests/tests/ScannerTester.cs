@@ -3,7 +3,7 @@ using FATAG.Parsing;
 using FluentAssertions;
 using Moq;
 
-namespace FATAG.tests;
+namespace FATAG_Tests.tests;
 
 public class ScannerTester
 {

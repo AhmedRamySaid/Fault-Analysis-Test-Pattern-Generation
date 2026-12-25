@@ -51,6 +51,7 @@ namespace FATAG.Parsing
             if (nl.Outputs.Count == 0) throw new BenchError("E09", 0, "no OUTPUT declared");
 
             Levelize(nl, circuit, byName, uses);        // E07
+            circuit.NetsByLevel = circuit.Nets.OrderBy(n => n.Level).ToList();
             BuildLines(circuit, uses);
 
             circuit.Inputs = nl.Inputs.Select(d => byName[d.Net]).ToList();

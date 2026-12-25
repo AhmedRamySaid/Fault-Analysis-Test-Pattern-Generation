@@ -19,7 +19,7 @@ namespace FATAG.Simulation
             for (int i = 0; i < circuit.Inputs.Count; i++)
                 Drive(values, circuit.Inputs[i], inputs[i]);
             
-            foreach (Net net in circuit.Nets)
+            foreach (Net net in circuit.NetsByLevel)
             {
                 if (net.Type == GateType.INPUT) continue;   // already set
 
@@ -74,7 +74,7 @@ namespace FATAG.Simulation
             }
 
             // Evaluate circuit gates with fault injection
-            foreach (Net net in circuit.Nets)
+            foreach (Net net in circuit.NetsByLevel)
             {
                 if (net.Type == GateType.INPUT)
                     continue;

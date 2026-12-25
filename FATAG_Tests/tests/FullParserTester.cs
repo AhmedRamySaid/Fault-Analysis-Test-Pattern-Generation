@@ -25,6 +25,9 @@ public class FullParserTester
         c.Lines.Select(l => l.Id).Should().Equal(Enumerable.Range(0, c.Lines.Count));
         c.Lines.Count.Should().Be(c.Nets.Count + c.Nets.Sum(n => n.BranchLines.Count));
 
+        c.NetsByLevel.Should().HaveCount(c.Nets.Count);
+        c.NetsByLevel.Select(n => n.Level).Should().BeInAscendingOrder();
+
         foreach (var net in c.Nets)
         {
             net.StemLine.SourceNet.Should().BeSameAs(net);

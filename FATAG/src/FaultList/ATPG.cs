@@ -18,7 +18,7 @@ namespace FATAG.FaultList
             ILiteral Faulty(Line l) =>
                 l.Id == fault.Line.Id || l.SourceNet.StemLine.Id == fault.Line.Id ? stuck : bad[l.SourceNet.Id];
 
-            foreach (Net net in circuit.Nets.OrderBy(n => n.Level))
+            foreach (Net net in circuit.NetsByLevel)
             {
                 int id = net.Id;
                 if (net.Type == GateType.INPUT)

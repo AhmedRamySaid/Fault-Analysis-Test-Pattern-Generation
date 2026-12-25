@@ -14,15 +14,15 @@
             _ => State.Unknown
         };
 
-        public static State And(IEnumerable<State> v) =>
+        public static State And(State[] v) =>
             v.Contains(State.Low) ? State.Low :
             v.Contains(State.Unknown) ? State.Unknown : State.High;
 
-        public static State Or(IEnumerable<State> v) =>
+        public static State Or(State[] v) =>
             v.Contains(State.High) ? State.High :
             v.Contains(State.Unknown) ? State.Unknown : State.Low;
 
-        public static State Xor(IEnumerable<State> v) =>
+        public static State Xor(State[] v) =>
             v.Contains(State.Unknown) ? State.Unknown :
             v.Count(s => s == State.High) % 2 == 1 ? State.High : State.Low;
     }

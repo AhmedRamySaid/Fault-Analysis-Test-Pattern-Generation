@@ -87,6 +87,7 @@ public class SimulatorUnitTester
             return new Circuit
             {
                 Nets = nets,
+                NetsByLevel = nets.OrderBy(n => n.Level).ToList(),
                 Lines = lines,
                 Inputs = nets.Where(n => n.Type == GateType.INPUT).ToList()
             };
@@ -189,15 +190,33 @@ public class SimulatorUnitTester
         v["y"].Should().Be(y);
     }
 
-    [Fact]
-    public void TestLevelOrderNotListOrder()
+    [Theory]
+    [InlineData("0", '0')]   // x must be computed before y reads it
+    [InlineData("1", '1')]
+    public void TestLevelOrderNotListOrder(string vector, char expected)
     {
         var c = new TestCircuit()
             .Gate("y", GateType.NOT, "x")
             .Gate("x", GateType.NOT, "a")
             .Input("a").Output("y").Build();
 
-        Run(c, "1")["y"].Should().Be('1');
+        Run(c, vector)["y"].Should().Be(expected);
+    }
+
+    // Same rule for the faulty circuit: n = 1 and b stuck at 1, so y = 1
+    [Fact]
+    public void TestFaultSimulationUsesLevelOrder()
+    {
+        var c = new TestCircuit()
+            .Input("a", "b")
+            .Gate("y", GateType.AND, "n", "b")
+            .Gate("n", GateType.NOT, "a")
+            .Output("y").Build();
+        var b = c.Nets.Single(n => n.Name == "b");
+        var y = c.Nets.Single(n => n.Name == "y");
+
+        var values = new Simulator(c).SimulateFault(ToStates("00"), new Fault(b.StemLine, State.High));
+        values[y.StemLine.Id].Should().Be(State.High);
     }
 
     [Fact]

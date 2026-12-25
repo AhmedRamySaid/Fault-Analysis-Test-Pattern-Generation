@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Numerics;
 using FATAG.Reporting;
 using FATAG.Shared;
 using FATAG.Simulation;
@@ -9,7 +10,7 @@ namespace FATAG.FaultList
     public class TestPatternFinder
     {
         private Circuit circuit;
-        private Simulator simulator;
+        private ParallelSimulator simulator;
         private List<Line> outputLines;
         private List<Fault?> faults;
         private List<Fault?>? collapsedFaults;
@@ -18,7 +19,7 @@ namespace FATAG.FaultList
         {
             this.circuit = circuit;
             this.faults = faults;
-            simulator = new Simulator(circuit);
+            simulator = new ParallelSimulator(circuit);
             outputLines = circuit.Lines
                 .Where(line => line.SourceNet?.IsOutput == true && line.DestinationNet == null)
                 .ToList();
@@ -32,25 +33,20 @@ namespace FATAG.FaultList
             var results = new List<FaultResult>();
             List<Fault?> remaining = faults.ToList<Fault?>(); // copy that we can null out
 
-            foreach (State[] seedVector in seeds)
+            // Seed vectors: each fault goes to the first vector that detects it,
+            // and vectors that are never first are dropped
+            var firstDetected = FindDetections(seeds, faults, all: false);
+            foreach (var group in Enumerable.Range(0, faults.Count)
+                         .Where(j => firstDetected[j].Count > 0)
+                         .GroupBy(j => firstDetected[j][0])
+                         .OrderBy(g => g.Key))
             {
-                State[] golden = FindOutputs(simulator.Simulate(seedVector));
-                int index = patterns.Count;
-                bool useful = false;
-
-                for (int j = 0; j < remaining.Count; j++)
+                foreach (int j in group)
                 {
-                    Fault? fault = remaining[j];
-                    if (fault == null) continue;
-
-                    State[] faulty = FindOutputs(simulator.SimulateFault(seedVector, fault));
-                    if (golden.SequenceEqual(faulty)) continue;
-
-                    results.Add(new FaultResult(fault, FaultStatus.Detected, new[] { index }));
+                    results.Add(new FaultResult(faults[j], FaultStatus.Detected, new[] { patterns.Count }));
                     remaining[j] = null;
-                    useful = true;
                 }
-                if (useful) patterns.Add(seedVector);
+                patterns.Add(seeds[group.Key]);
             }
 
             for (int i = 0; i < remaining.Count; i++)
@@ -58,12 +54,7 @@ namespace FATAG.FaultList
                 Fault? fault = remaining[i];
                 if (fault == null) continue;          // already detected by an earlier pattern
 
-                // add a parameter: int timeLimit
-                var process = Process.GetCurrentProcess();
-
-                // inside the for loop, after the null check
-                process.Refresh();                        // re-read the CPU time
-                if (process.TotalProcessorTime.TotalSeconds >= timeLimit)
+                if (OutOfTime(timeLimit))
                 {
                     results.Add(new FaultResult(fault, FaultStatus.Aborted, Array.Empty<int>()));
                     continue;
@@ -85,15 +76,14 @@ namespace FATAG.FaultList
                     patterns.Add(pattern!);
                     results.Add(new FaultResult(fault, FaultStatus.Detected, new[] { index }));
 
-                    State[] golden = FindOutputs(simulator.Simulate(pattern!));
+                    ulong[] good = simulator.Simulate(simulator.Pack([pattern!], 0));
 
                     for (int j = i + 1; j < remaining.Count; j++)
                     {
                         Fault? other = remaining[j];
                         if (other == null) continue;
 
-                        State[] faulty = FindOutputs(simulator.SimulateFault(pattern!, other));
-                        if (!golden.SequenceEqual(faulty))        // any output differs
+                        if ((simulator.Detect(good, other) & ParallelSimulator.ValidBits(1)) != 0)
                         {
                             results.Add(new FaultResult(other, FaultStatus.Detected, new[] { index }));
                             remaining[j] = null;
@@ -106,40 +96,84 @@ namespace FATAG.FaultList
             return (patterns, results);
         }
 
+        // Reverse-order compaction: go through the patterns from last to first and keep
+        // those that detect a fault no later pattern detects.
+        // If time runs out, the patterns that were not checked yet are all kept.
         public (List<State[]> Patterns, List<FaultResult> Results) CompactTestPatterns(
-            List<State[]> patterns, List<FaultResult> results)
+            List<State[]> patterns, List<FaultResult> results, int timeLimit)
         {
-            var compacted = new List<State[]>();
-            var updated = results.ToList();
-            var covered = new bool[results.Count];
+            // keeper[j] = last pattern that detects fault j, or -1
+            var keeper = Enumerable.Repeat(-1, results.Count).ToArray();
+            int start = patterns.Count;   // patterns from here on have been checked
 
-            for (int i = patterns.Count - 1; i >= 0; i--)
+            while (start > 0 && !OutOfTime(timeLimit))
             {
-                State[] golden = FindOutputs(simulator.Simulate(patterns[i]));
-                int newIndex = compacted.Count;      // where this pattern will go if kept
-                bool needed = false;
+                int count = Math.Min(ParallelSimulator.BatchSize, start);
+                start -= count;
+                ulong[] good = simulator.Simulate(simulator.Pack(patterns, start));
 
                 for (int j = 0; j < results.Count; j++)
                 {
-                    if (covered[j] || results[j].Status == FaultStatus.Undetectable) continue;
+                    if (keeper[j] >= 0 || results[j].Status == FaultStatus.Undetectable) continue;
 
-                    State[] faulty = FindOutputs(simulator.SimulateFault(patterns[i], results[j].Fault));
-                    if (golden.SequenceEqual(faulty)) continue;
-
-                    covered[j] = true;
-                    needed = true;
-                    updated[j] = results[j] with
-                    {
-                        Status = FaultStatus.Detected,
-                        Vectors = new[] { newIndex }
-                    };
+                    ulong detected = simulator.Detect(good, results[j].Fault) & ParallelSimulator.ValidBits(count);
+                    if (detected != 0) keeper[j] = start + BitOperations.Log2(detected);   // highest set bit
                 }
-
-                if (needed) compacted.Add(patterns[i]);
             }
+
+            // Out of time: faults not covered yet keep the pattern that first detected them
+            for (int j = 0; j < results.Count; j++)
+                if (keeper[j] < 0 && results[j].Status == FaultStatus.Detected)
+                    keeper[j] = results[j].Vectors[0];
+
+            var needed = keeper.Where(k => k >= 0).ToHashSet();
+            var newIndex = new int[patterns.Count];
+            var compacted = new List<State[]>();
+            for (int k = patterns.Count - 1; k >= 0; k--)
+            {
+                if (k >= start && !needed.Contains(k)) continue;
+                newIndex[k] = compacted.Count;
+                compacted.Add(patterns[k]);
+            }
+
+            var updated = results.Select((result, j) => keeper[j] < 0 ? result : result with
+            {
+                Status = FaultStatus.Detected,
+                Vectors = new[] { newIndex[keeper[j]] }
+            }).ToList();
 
             return (compacted, updated);
         }
+
+        // For each fault, the indices of the patterns that detect it: every one, or only the first
+        public List<int>[] FindDetections(List<State[]> patterns, List<Fault> faults, bool all)
+        {
+            var detections = faults.Select(_ => new List<int>()).ToArray();
+
+            for (int start = 0; start < patterns.Count; start += ParallelSimulator.BatchSize)
+            {
+                ulong valid = ParallelSimulator.ValidBits(patterns.Count - start);
+                ulong[] good = simulator.Simulate(simulator.Pack(patterns, start));
+
+                for (int j = 0; j < faults.Count; j++)
+                {
+                    if (!all && detections[j].Count > 0) continue;
+
+                    ulong detected = simulator.Detect(good, faults[j]) & valid;
+                    while (detected != 0)
+                    {
+                        detections[j].Add(start + BitOperations.TrailingZeroCount(detected));   // lowest set bit
+                        if (!all) break;
+                        detected &= detected - 1;   // clear it
+                    }
+                }
+            }
+
+            return detections;
+        }
+
+        private static bool OutOfTime(int timeLimit) =>
+            Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds >= timeLimit;
 
         public State[] FindOutputs(State[] outputs)
         {

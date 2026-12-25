@@ -20,18 +20,18 @@ namespace FATAG.FaultList
             this.faults = faults;
             simulator = new Simulator(circuit);
             outputLines = circuit.Lines
-                .Where(line => line.SourceNet?.IsOutput == true)
+                .Where(line => line.SourceNet?.IsOutput == true && line.DestinationNet == null)
                 .ToList();
         }
 
-        public (List<State[]> Patterns, List<FaultResult> Results) 
-            FindTestPatterns(List<Fault> faults, List<State[]> seeds, int timeLimit, 
+        public (List<State[]> Patterns, List<FaultResult> Results)
+            FindTestPatterns(List<Fault> faults, List<State[]> seeds, int timeLimit,
                 int seed = 1, int maxIterations = 1000)
         {
             var patterns = new List<State[]>();
             var results = new List<FaultResult>();
             List<Fault?> remaining = faults.ToList<Fault?>(); // copy that we can null out
-            
+
             foreach (State[] seedVector in seeds)
             {
                 State[] golden = FindOutputs(simulator.Simulate(seedVector));
@@ -52,12 +52,12 @@ namespace FATAG.FaultList
                 }
                 if (useful) patterns.Add(seedVector);
             }
-            
+
             for (int i = 0; i < remaining.Count; i++)
             {
                 Fault? fault = remaining[i];
                 if (fault == null) continue;          // already detected by an earlier pattern
-                
+
                 // add a parameter: int timeLimit
                 var process = Process.GetCurrentProcess();
 
@@ -68,7 +68,7 @@ namespace FATAG.FaultList
                     results.Add(new FaultResult(fault, FaultStatus.Aborted, Array.Empty<int>()));
                     continue;
                 }
-                
+
                 var (status, pattern) = ATPG.FindTest(circuit, fault, seed, maxIterations);
 
                 if (status == CpSolverStatus.Infeasible)

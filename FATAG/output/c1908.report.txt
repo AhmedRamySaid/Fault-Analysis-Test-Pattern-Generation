@@ -1,7 +1,7 @@
 =====================================================
  FaTA-G Fault Analysis Report
  Netlist : c1908.bench
- Date : 2026-12-25 03:31
+ Date : 2026-12-25 03:59
 =====================================================
 1. CIRCUIT STATISTICS
  Primary inputs : 33
@@ -26,13 +26,13 @@
  Algorithm : SAT (CP-SAT)
  Seed : 1
  Backtrack limit : 1000
- Time limit (s) : 60
+ Time limit (s) : 300
  Patterns (before compaction) : 138
  Patterns (after compaction) : 118
  Faults detected : 1870
  Undetectable : 9
  Aborted : 0
- CPU time (s) : 15.59
+ CPU time (s) : 17.00
 
 4. FAULT COVERAGE ANALYSIS
  Fault coverage (FC) : 99.52%

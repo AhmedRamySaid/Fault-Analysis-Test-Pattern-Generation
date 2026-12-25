@@ -22,8 +22,7 @@ namespace FATAG
                 Console.Error.WriteLine(e.ToString());
                 return e.ExitCode;
             }
-            catch (Exception e) when (e is UsageException or IOException
-                                        or UnauthorizedAccessException or NotImplementedException)
+            catch (Exception e) when (e is UsageException or IOException or UnauthorizedAccessException)
             {
                 Console.Error.WriteLine($"ERROR: {e.Message}");
                 return 1;

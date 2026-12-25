@@ -22,13 +22,13 @@
     "Algorithm": "SAT (CP-SAT)",
     "Seed": 1,
     "Backtrack limit": 1000,
-    "Time limit (s)": 60,
+    "Time limit (s)": 300,
     "Patterns (before compaction)": 138,
     "Patterns (after compaction)": 118,
     "Faults detected": 1870,
     "Undetectable": 9,
     "Aborted": 0,
-    "CPU time (s)": "15.59"
+    "CPU time (s)": "17.00"
   },
   "coverage": {
     "Fault coverage (FC)": "99.52%",

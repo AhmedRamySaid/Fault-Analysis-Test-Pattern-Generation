@@ -23,7 +23,7 @@ namespace FATAG.Interfaces
         public FillMode Fill = FillMode.Random;
         public int Seed = 1;
         public int BacktrackLimit = 1000;
-        public int TimeLimitSeconds = 60;
+        public int TimeLimitSeconds = 300;
         public bool NoDrop;
 
         public static CliOptions Parse(string[] args)

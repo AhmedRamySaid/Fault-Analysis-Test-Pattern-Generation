@@ -9,22 +9,22 @@ namespace FATAG.FaultList
         private Circuit circuit;
         private Simulator simulator;
         private List<Line> outputLines;
+        private List<Fault?> faults;
         private List<Fault?>? collapsedFaults;
 
-        public TestPatternFinder(Circuit circuit)
+        public TestPatternFinder(Circuit circuit, List<Fault?> faults)
         {
             this.circuit = circuit;
+            this.faults = faults;
             simulator = new Simulator(circuit);
             outputLines = circuit.Lines
                 .Where(line => line.SourceNet?.IsOutput == true)
                 .ToList();
         }
 
-        public List<State[]> FindTestPatterns()
+        public List<State[]> FindTestPatterns(List<Fault?> collapsedFaults)
         {
-            FaultListGenerator faultGenerator = new FaultListGenerator();
-            List<Fault?> faults = faultGenerator.Generate(circuit);
-            
+            this.collapsedFaults = collapsedFaults;
             FaultCollapser faultCollapser = new FaultCollapser();
             collapsedFaults = faultCollapser.CollapseFaultList(faults, circuit);
             

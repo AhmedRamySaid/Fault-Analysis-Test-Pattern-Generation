@@ -4,7 +4,6 @@ using FATAG.Interfaces;
 using FATAG.Parsing;
 using FATAG.Reporting;
 using FATAG.Shared;
-using FATAG.Simulation;
 
 namespace FATAG
 {
@@ -69,20 +68,15 @@ namespace FATAG
 
             var (patterns, results) = generator.FindTestPatterns(
                 evaluated, startingInput, options.TimeLimitSeconds, options.Seed, options.BacktrackLimit);
-            var (compacted, finalResults) = generator.CompactTestPatterns(patterns, results);
+            var (compacted, finalResults) = generator.CompactTestPatterns(
+                patterns, results, options.TimeLimitSeconds);
             
             if (options.NoDrop)
             {
-                var simulator = new Simulator(circuit);
-                var golden = compacted.Select(p => generator.FindOutputs(simulator.Simulate(p))).ToList();
-
-                finalResults = finalResults.Select(r => r.Status != FaultStatus.Detected ? r : r with
-                {
-                    Vectors = Enumerable.Range(0, compacted.Count)
-                        .Where(v => !golden[v].SequenceEqual(
-                            generator.FindOutputs(simulator.SimulateFault(compacted[v], r.Fault))))
-                        .ToList()
-                }).ToList();
+                var detections = generator.FindDetections(
+                    compacted, finalResults.Select(r => r.Fault).ToList(), all: true);
+                finalResults = finalResults.Select((r, j) =>
+                    r.Status == FaultStatus.Detected ? r with { Vectors = detections[j] } : r).ToList();
             }
             var input = new ReportInput(
                 NetlistName: Path.GetFileName(options.NetlistPath),
@@ -112,23 +106,8 @@ namespace FATAG
             var vectors = reader.Read(options.VectorsPath!, circuit.Inputs.Count);
             reader.FillUnknowns(vectors, options.Fill, new Random(options.Seed));
 
-            var simulator = new Simulator(circuit);
-            var generator = new TestPatternFinder(circuit, allFaults); // for FindOutputs
-            var detectedBy = evaluated.Select(_ => new List<int>()).ToList();
-
-            for (int v = 0; v < vectors.Count; v++)
-            {
-                State[] golden = generator.FindOutputs(simulator.Simulate(vectors[v]));
-
-                for (int f = 0; f < evaluated.Count; f++)
-                {
-                    if (!options.NoDrop && detectedBy[f].Count > 0) continue;
-
-                    State[] faulty = generator.FindOutputs(
-                        simulator.SimulateFault(vectors[v], evaluated[f]));
-                    if (!golden.SequenceEqual(faulty)) detectedBy[f].Add(v);
-                }
-            }
+            var generator = new TestPatternFinder(circuit, allFaults);
+            var detectedBy = generator.FindDetections(vectors, evaluated, all: options.NoDrop);
 
             var results = evaluated.Select((fault, f) => new FaultResult(
                 fault,

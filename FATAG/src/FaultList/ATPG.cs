@@ -11,6 +11,7 @@ namespace FATAG.FaultList
             var model = new CpModel();
             var good = new ILiteral[circuit.Nets.Count];
             var bad = new ILiteral[circuit.Nets.Count];
+            var affected = new bool[circuit.Nets.Count]; // nets downstream of the fault
             var differences = new List<ILiteral>();
             ILiteral stuck = fault.Type == State.High ? model.TrueLiteral() : model.FalseLiteral();
 
@@ -26,7 +27,14 @@ namespace FATAG.FaultList
                 else
                 {
                     good[id] = Encode(model, net.Type, net.InputLines.Select(l => good[l.SourceNet.Id]).ToArray());
-                    bad[id] = Encode(model, net.Type, net.InputLines.Select(Faulty).ToArray());
+
+                    // Only gates downstream of the fault can differ in the faulty circuit
+                    affected[id] = net.InputLines.Any(l => l.Id == fault.Line.Id
+                        || l.SourceNet.StemLine.Id == fault.Line.Id
+                        || affected[l.SourceNet.Id]);
+                    bad[id] = affected[id]
+                        ? Encode(model, net.Type, net.InputLines.Select(Faulty).ToArray())
+                        : good[id];
                 }
 
                 if (net.IsOutput)

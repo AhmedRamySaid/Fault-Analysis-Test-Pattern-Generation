@@ -22,13 +22,13 @@
     "Algorithm": "SAT (CP-SAT)",
     "Seed": 1,
     "Backtrack limit": 1000,
-    "Time limit (s)": 60,
+    "Time limit (s)": 300,
     "Patterns (before compaction)": 8,
     "Patterns (after compaction)": 6,
     "Faults detected": 22,
     "Undetectable": 0,
     "Aborted": 0,
-    "CPU time (s)": "0.19"
+    "CPU time (s)": "0.22"
   },
   "coverage": {
     "Fault coverage (FC)": "100.00%",
@@ -45,7 +45,7 @@
       "Line": "G1gat",
       "Type": "SA0",
       "Vectors": [
-        "v006"
+        "v001"
       ],
       "Status": "detected"
     },
@@ -54,7 +54,7 @@
       "Line": "G1gat",
       "Type": "SA1",
       "Vectors": [
-        "v001"
+        "v003"
       ],
       "Status": "detected"
     },
@@ -63,7 +63,7 @@
       "Line": "G2gat",
       "Type": "SA0",
       "Vectors": [
-        "v003"
+        "v005"
       ],
       "Status": "detected"
     },
@@ -90,7 +90,7 @@
       "Line": "G3gat",
       "Type": "SA1",
       "Vectors": [
-        "v002"
+        "v004"
       ],
       "Status": "detected"
     },
@@ -99,7 +99,7 @@
       "Line": "G3gat-\u003EG10gat",
       "Type": "SA1",
       "Vectors": [
-        "v002"
+        "v004"
       ],
       "Status": "detected"
     },
@@ -117,7 +117,7 @@
       "Line": "G3gat-\u003EG11gat",
       "Type": "SA1",
       "Vectors": [
-        "v004"
+        "v005"
       ],
       "Status": "detected"
     },
@@ -126,7 +126,7 @@
       "Line": "G6gat",
       "Type": "SA1",
       "Vectors": [
-        "v003"
+        "v006"
       ],
       "Status": "detected"
     },
@@ -144,7 +144,7 @@
       "Line": "G10gat",
       "Type": "SA0",
       "Vectors": [
-        "v001"
+        "v003"
       ],
       "Status": "detected"
     },
@@ -153,7 +153,7 @@
       "Line": "G11gat",
       "Type": "SA0",
       "Vectors": [
-        "v003"
+        "v004"
       ],
       "Status": "detected"
     },
@@ -171,7 +171,7 @@
       "Line": "G11gat-\u003EG19gat",
       "Type": "SA0",
       "Vectors": [
-        "v005"
+        "v004"
       ],
       "Status": "detected"
     },
@@ -180,7 +180,7 @@
       "Line": "G11gat-\u003EG19gat",
       "Type": "SA1",
       "Vectors": [
-        "v001"
+        "v003"
       ],
       "Status": "detected"
     },
@@ -198,7 +198,7 @@
       "Line": "G16gat-\u003EG22gat",
       "Type": "SA1",
       "Vectors": [
-        "v003"
+        "v005"
       ],
       "Status": "detected"
     },
@@ -216,7 +216,7 @@
       "Line": "G16gat-\u003EG23gat",
       "Type": "SA1",
       "Vectors": [
-        "v003"
+        "v005"
       ],
       "Status": "detected"
     },
@@ -225,7 +225,7 @@
       "Line": "G22gat",
       "Type": "SA0",
       "Vectors": [
-        "v003"
+        "v001"
       ],
       "Status": "detected"
     },
@@ -234,17 +234,17 @@
       "Line": "G23gat",
       "Type": "SA0",
       "Vectors": [
-        "v003"
+        "v004"
       ],
       "Status": "detected"
     }
   ],
   "vectors": [
-    "01111",
-    "10010",
-    "01100",
-    "01011",
+    "11110",
+    "10100",
+    "00111",
     "10001",
-    "10111"
+    "11010",
+    "01100"
   ]
 }

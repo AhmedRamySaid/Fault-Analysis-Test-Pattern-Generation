@@ -22,6 +22,7 @@ dotnet run -c Release -- input/c17.bench --out output/c17.report.txt --json outp
 | `--out <file>` / `--json <file>` | Report paths | |
 | `--collapse equiv\|none` | Structural equivalence collapsing | `equiv` |
 | `--fill random\|zero` | Value for `x` bits in a vector file | `random` |
+| `--sim pattern\|fault\|serial` | Fault simulator used by `faultsim`: parallel-pattern, parallel-fault or serial | `pattern` |
 | `--seed <int>` | Random seed | `1` |
 | `--backtrack-limit <int>` | CP-SAT conflict limit per fault | `1000` |
 | `--time-limit <sec>` | CPU limit for test generation | `300` |

@@ -98,6 +98,29 @@ public class ParallelSimulatorTester
         }
     }
 
+    // More than 63 faults, so they need several words
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TestParallelFaultMatchesTheSerialSimulator(bool all)
+    {
+        var circuit = Build();
+        var faults = Faults(circuit);
+        faults.Count.Should().BeGreaterThan(ParallelFaultSimulator.FaultsPerWord);
+        var patterns = RandomPatterns(circuit, 40);
+
+        var parallel = new ParallelFaultSimulator(circuit).FindDetections(patterns, faults, all);
+        var serial = new TestPatternFinder(circuit, []).FindDetectionsSerial(patterns, faults, all);
+
+        for (int j = 0; j < faults.Count; j++)
+        {
+            var expected = SerialDetections(circuit, patterns, faults[j]);
+            if (!all) expected = expected.Take(1).ToList();
+            parallel[j].Should().Equal(expected, faults[j].ToString());
+            serial[j].Should().Equal(expected, faults[j].ToString());
+        }
+    }
+
     // timeLimit 0: no time left, so nothing may be thrown away
     [Theory]
     [InlineData(int.MaxValue)]

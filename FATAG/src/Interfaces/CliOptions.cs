@@ -5,6 +5,7 @@ namespace FATAG.Interfaces
     public enum RunMode { Atpg, FaultSim }
     public enum CollapseMode { Equiv, None }
     public enum FillMode { Random, Zero }
+    public enum SimMethod { ParallelPattern, ParallelFault, Serial }
 
     // Usage errors: print the message and exit with code 1
     public class UsageException : Exception
@@ -21,6 +22,7 @@ namespace FATAG.Interfaces
         public string JsonPath = "";
         public CollapseMode Collapse = CollapseMode.Equiv;
         public FillMode Fill = FillMode.Random;
+        public SimMethod Sim = SimMethod.ParallelPattern;   // faultsim only
         public int Seed = 1;
         public int BacktrackLimit = 1000;
         public int TimeLimitSeconds = 300;
@@ -66,6 +68,15 @@ namespace FATAG.Interfaces
                             "random" => FillMode.Random,
                             "zero" => FillMode.Zero,
                             var v => throw new UsageException($"--fill must be random or zero, not '{v}'")
+                        };
+                        break;
+                    case "--sim":
+                        o.Sim = Value() switch
+                        {
+                            "pattern" => SimMethod.ParallelPattern,
+                            "fault" => SimMethod.ParallelFault,
+                            "serial" => SimMethod.Serial,
+                            var v => throw new UsageException($"--sim must be pattern, fault or serial, not '{v}'")
                         };
                         break;
                     case "--vectors": o.VectorsPath = Value(); break;

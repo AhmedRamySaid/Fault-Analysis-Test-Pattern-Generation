@@ -172,6 +172,22 @@ namespace FATAG.FaultList
             return detections;
         }
 
+        // Same as FindDetections, one pattern and one fault at a time. Only used to compare run times.
+        public List<int>[] FindDetectionsSerial(List<State[]> patterns, List<Fault> faults, bool all)
+        {
+            var serial = new Simulator(circuit);
+            var good = patterns.Select(p => FindOutputs(serial.Simulate(p))).ToList();
+
+            return faults.Select(fault =>
+            {
+                var detections = new List<int>();
+                for (int k = 0; k < patterns.Count && (all || detections.Count == 0); k++)
+                    if (!FindOutputs(serial.SimulateFault(patterns[k], fault)).SequenceEqual(good[k]))
+                        detections.Add(k);
+                return detections;
+            }).ToArray();
+        }
+
         private static bool OutOfTime(int timeLimit) =>
             Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds >= timeLimit;
 

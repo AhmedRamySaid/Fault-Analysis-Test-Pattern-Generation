@@ -4,6 +4,7 @@ using FATAG.Interfaces;
 using FATAG.Parsing;
 using FATAG.Reporting;
 using FATAG.Shared;
+using FATAG.Simulation;
 
 namespace FATAG
 {
@@ -106,8 +107,15 @@ namespace FATAG
             var vectors = reader.Read(options.VectorsPath!, circuit.Inputs.Count);
             reader.FillUnknowns(vectors, options.Fill, new Random(options.Seed));
 
+            // Same detections from all three, only the run time differs
             var generator = new TestPatternFinder(circuit, allFaults);
-            var detectedBy = generator.FindDetections(vectors, evaluated, all: options.NoDrop);
+            var detectedBy = options.Sim switch
+            {
+                SimMethod.Serial => generator.FindDetectionsSerial(vectors, evaluated, all: options.NoDrop),
+                SimMethod.ParallelFault => new ParallelFaultSimulator(circuit)
+                    .FindDetections(vectors, evaluated, all: options.NoDrop),
+                _ => generator.FindDetections(vectors, evaluated, all: options.NoDrop)
+            };
 
             var results = evaluated.Select((fault, f) => new FaultResult(
                 fault,

@@ -1,4 +1,5 @@
-﻿using FATAG.Reporting;
+﻿using System.Diagnostics;
+using FATAG.Reporting;
 using FATAG.Shared;
 using FATAG.Simulation;
 using Google.OrTools.Sat;
@@ -23,18 +24,52 @@ namespace FATAG.FaultList
                 .ToList();
         }
 
-        public (List<State[]> Patterns, List<FaultResult> Results) FindTestPatterns(List<Fault> faults)
+        public (List<State[]> Patterns, List<FaultResult> Results) 
+            FindTestPatterns(List<Fault> faults, List<State[]> seeds, int timeLimit, 
+                int seed = 1, int maxIterations = 1000)
         {
             var patterns = new List<State[]>();
             var results = new List<FaultResult>();
-            List<Fault?> remaining = faults.ToList<Fault?>();   // copy that we can null out
+            List<Fault?> remaining = faults.ToList<Fault?>(); // copy that we can null out
+            
+            foreach (State[] seedVector in seeds)
+            {
+                State[] golden = FindOutputs(simulator.Simulate(seedVector));
+                int index = patterns.Count;
+                bool useful = false;
 
+                for (int j = 0; j < remaining.Count; j++)
+                {
+                    Fault? fault = remaining[j];
+                    if (fault == null) continue;
+
+                    State[] faulty = FindOutputs(simulator.SimulateFault(seedVector, fault));
+                    if (golden.SequenceEqual(faulty)) continue;
+
+                    results.Add(new FaultResult(fault, FaultStatus.Detected, new[] { index }));
+                    remaining[j] = null;
+                    useful = true;
+                }
+                if (useful) patterns.Add(seedVector);
+            }
+            
             for (int i = 0; i < remaining.Count; i++)
             {
                 Fault? fault = remaining[i];
                 if (fault == null) continue;          // already detected by an earlier pattern
+                
+                // add a parameter: int timeLimit
+                var process = Process.GetCurrentProcess();
 
-                var (status, pattern) = ATPG.FindTest(circuit, fault);
+                // inside the for loop, after the null check
+                process.Refresh();                        // re-read the CPU time
+                if (process.TotalProcessorTime.TotalSeconds >= timeLimit)
+                {
+                    results.Add(new FaultResult(fault, FaultStatus.Aborted, Array.Empty<int>()));
+                    continue;
+                }
+                
+                var (status, pattern) = ATPG.FindTest(circuit, fault, seed, maxIterations);
 
                 if (status == CpSolverStatus.Infeasible)
                 {
@@ -106,7 +141,7 @@ namespace FATAG.FaultList
             return (compacted, updated);
         }
 
-        private State[] FindOutputs(State[] outputs)
+        public State[] FindOutputs(State[] outputs)
         {
             State[] goldenOutput = new State[outputLines.Count];
             int k = 0;

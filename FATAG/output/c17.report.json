@@ -1,0 +1,250 @@
+{
+  "circuit": {
+    "Primary inputs": 5,
+    "Primary outputs": 2,
+    "Gates": 6,
+    "Gate types": "AND:0 OR:0 NOT:0 NAND:6 NOR:0 XOR:0 XNOR:0 BUFF:0",
+    "Nets": 11,
+    "Lines": 17,
+    "Levels (max depth)": 3
+  },
+  "faults": {
+    "Uncollapsed faults": 34,
+    "Uncollapsed SA0": 17,
+    "Uncollapsed SA1": 17,
+    "Collapsing method": "equivalence",
+    "Collapsed faults": 22,
+    "Collapsed SA0": 11,
+    "Collapsed SA1": 11,
+    "Evaluated list": "collapsed"
+  },
+  "atpg": {
+    "Algorithm": "SAT (CP-SAT)",
+    "Seed": 1,
+    "Backtrack limit": 1000,
+    "Time limit (s)": 2,
+    "Patterns (before compaction)": 8,
+    "Patterns (after compaction)": 6,
+    "Faults detected": 22,
+    "Undetectable": 0,
+    "Aborted": 0,
+    "CPU time (s)": "0.25"
+  },
+  "coverage": {
+    "Fault coverage (FC)": "100.00%",
+    "Test coverage (TC)": "100.00%",
+    "ATPG effectiveness (AE)": "100.00%",
+    "SA0 fault coverage": "100.00%",
+    "SA1 fault coverage": "100.00%",
+    "Coverage by driver type": "INPUT:100.00% NAND:100.00%",
+    "Coverage by level": "L0:100.00% L1:100.00% L2:100.00% L3:100.00%"
+  },
+  "detection_table": [
+    {
+      "Id": "F001",
+      "Line": "G1gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v001"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F002",
+      "Line": "G1gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v003"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F003",
+      "Line": "G2gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v005"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F004",
+      "Line": "G2gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v002"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F005",
+      "Line": "G3gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v001"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F006",
+      "Line": "G3gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v004"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F007",
+      "Line": "G3gat-\u003EG10gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v004"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F008",
+      "Line": "G3gat-\u003EG11gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v001"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F009",
+      "Line": "G3gat-\u003EG11gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v005"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F010",
+      "Line": "G6gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v006"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F011",
+      "Line": "G7gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v002"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F012",
+      "Line": "G10gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v003"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F013",
+      "Line": "G11gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v004"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F014",
+      "Line": "G11gat-\u003EG16gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v001"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F015",
+      "Line": "G11gat-\u003EG19gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v004"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F016",
+      "Line": "G11gat-\u003EG19gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v003"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F017",
+      "Line": "G16gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v001"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F018",
+      "Line": "G16gat-\u003EG22gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v005"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F019",
+      "Line": "G16gat-\u003EG23gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v001"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F020",
+      "Line": "G16gat-\u003EG23gat",
+      "Type": "SA1",
+      "Vectors": [
+        "v005"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F021",
+      "Line": "G22gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v001"
+      ],
+      "Status": "detected"
+    },
+    {
+      "Id": "F022",
+      "Line": "G23gat",
+      "Type": "SA0",
+      "Vectors": [
+        "v004"
+      ],
+      "Status": "detected"
+    }
+  ],
+  "vectors": [
+    "11110",
+    "10100",
+    "00111",
+    "10001",
+    "11010",
+    "01100"
+  ]
+}

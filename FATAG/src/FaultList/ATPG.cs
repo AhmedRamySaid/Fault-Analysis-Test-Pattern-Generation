@@ -5,7 +5,8 @@ namespace FATAG.FaultList
 {
     public class ATPG
     {
-        public static (CpSolverStatus Status, State[]? Vector) FindTest(Circuit circuit, Fault fault)
+        public static (CpSolverStatus Status, State[]? Vector) 
+            FindTest(Circuit circuit, Fault fault, int seed = 1, int maxIterations = 1000)
         {
             var model = new CpModel();
             var good = new ILiteral[circuit.Nets.Count];
@@ -40,7 +41,7 @@ namespace FATAG.FaultList
 
             var solver = new CpSolver
             {
-                StringParameters = "num_workers:1,random_seed:1,max_number_of_conflicts:1000"
+                StringParameters = $"num_workers:1,random_seed:{seed},max_number_of_conflicts:{maxIterations}"
             };
             var status = solver.Solve(model);
             if (status is not (CpSolverStatus.Optimal or CpSolverStatus.Feasible))

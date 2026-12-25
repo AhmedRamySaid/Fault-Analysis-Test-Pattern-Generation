@@ -1,0 +1,77 @@
+=====================================================
+ FaTA-G Fault Analysis Report
+ Netlist : c17.bench
+ Date : 2026-12-25 03:46
+=====================================================
+1. CIRCUIT STATISTICS
+ Primary inputs : 5
+ Primary outputs : 2
+ Gates : 6
+ Gate types : AND:0 OR:0 NOT:0 NAND:6 NOR:0 XOR:0 XNOR:0 BUFF:0
+ Nets : 11
+ Lines : 17
+ Levels (max depth) : 3
+
+2. FAULT LIST
+ Uncollapsed faults : 34
+ Uncollapsed SA0 : 17
+ Uncollapsed SA1 : 17
+ Collapsing method : equivalence
+ Collapsed faults : 22
+ Collapsed SA0 : 11
+ Collapsed SA1 : 11
+ Evaluated list : collapsed
+
+3. TEST PATTERN GENERATION
+ Algorithm : SAT (CP-SAT)
+ Seed : 1
+ Backtrack limit : 1000
+ Time limit (s) : 2
+ Patterns (before compaction) : 8
+ Patterns (after compaction) : 6
+ Faults detected : 22
+ Undetectable : 0
+ Aborted : 0
+ CPU time (s) : 0.25
+
+4. FAULT COVERAGE ANALYSIS
+ Fault coverage (FC) : 100.00%
+ Test coverage (TC) : 100.00%
+ ATPG effectiveness (AE) : 100.00%
+ SA0 fault coverage : 100.00%
+ SA1 fault coverage : 100.00%
+ Coverage by driver type : INPUT:100.00% NAND:100.00%
+ Coverage by level : L0:100.00% L1:100.00% L2:100.00% L3:100.00%
+
+5. DETECTION TABLE (first detecting vector; optional)
+ Fault id | Line | Type | Detecting vector(s)
+ F001 | G1gat | SA0 | v001
+ F002 | G1gat | SA1 | v003
+ F003 | G2gat | SA0 | v005
+ F004 | G2gat | SA1 | v002
+ F005 | G3gat | SA0 | v001
+ F006 | G3gat | SA1 | v004
+ F007 | G3gat->G10gat | SA1 | v004
+ F008 | G3gat->G11gat | SA0 | v001
+ F009 | G3gat->G11gat | SA1 | v005
+ F010 | G6gat | SA1 | v006
+ F011 | G7gat | SA1 | v002
+ F012 | G10gat | SA0 | v003
+ F013 | G11gat | SA0 | v004
+ F014 | G11gat->G16gat | SA1 | v001
+ F015 | G11gat->G19gat | SA0 | v004
+ F016 | G11gat->G19gat | SA1 | v003
+ F017 | G16gat | SA0 | v001
+ F018 | G16gat->G22gat | SA1 | v005
+ F019 | G16gat->G23gat | SA0 | v001
+ F020 | G16gat->G23gat | SA1 | v005
+ F021 | G22gat | SA0 | v001
+ F022 | G23gat | SA0 | v004
+
+APPENDIX A: TEST VECTORS
+ v001 11110
+ v002 10100
+ v003 00111
+ v004 10001
+ v005 11010
+ v006 01100
